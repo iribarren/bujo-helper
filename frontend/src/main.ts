@@ -16,6 +16,7 @@ import {
 import {main, settings} from '../wailsjs/go/models';
 import {EventsOn} from '../wailsjs/runtime/runtime';
 import {applyDom, has, label, onLangChange, t, tn, type MessageKey} from './i18n';
+import {icon, isIconName} from './icons';
 import {useLanguage} from './language';
 import {initPages, type PagesTab} from './pages';
 import {initPrint, type PrintSheet} from './print';
@@ -115,6 +116,18 @@ function byId<T extends HTMLElement>(id: string): T {
     if (!node) throw new Error(`missing #${id}`);
     return node as T;
 }
+
+// drawIcons puts the icon each data-icon attribute under root names first in
+// its element (the header buttons, the tabs), so the markup carries no SVG
+// paths; an element keeps the icon it has.
+function drawIcons(root: ParentNode) {
+    for (const node of Array.from(root.querySelectorAll<HTMLElement>('[data-icon]'))) {
+        const name = node.dataset.icon;
+        if (isIconName(name) && !node.querySelector(':scope > .icon')) node.prepend(icon(name));
+    }
+}
+
+drawIcons(document);
 
 const ui = {
     // The media type radio group; the user's choice calls updateMediaType.

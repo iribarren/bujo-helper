@@ -30,7 +30,7 @@ func main() {
 			Handler: app.assetHandler(),
 		},
 		// Matches --bg in frontend/src/style.css (light theme).
-		BackgroundColour: &options.RGBA{R: 245, G: 246, B: 248, A: 255},
+		BackgroundColour: &options.RGBA{R: 251, G: 245, B: 236, A: 255},
 		OnStartup:        app.startup,
 		OnShutdown:       app.shutdown,
 		Bind: []interface{}{

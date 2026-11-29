@@ -11,6 +11,8 @@ export const en = {
     // Header, tabs and banner.
     'app.mediaType': 'Media type',
     'app.settings': 'Settings',
+    'app.tagline': 'covers & pages for your journal',
+    'app.tour': 'Take the quick tour',
     'app.sections': 'Sections',
     'app.tabDownload': 'Download',
     'app.tabPrint': 'Print covers',
@@ -452,6 +454,7 @@ export const en = {
     'about.licenceTitle': 'Licence of {font}',
     'about.loading': 'Loading…',
     'about.errLicence': 'Could not read the licence: {error}',
+    'about.uiFonts': 'The interface uses the Fredoka, Nunito and Caveat fonts (SIL Open Font License).',
     'about.pdfjs': 'The live preview uses pdf.js by Mozilla (Apache 2.0).',
     'about.bgg': 'Board game box art comes from the BoardGameGeek XML API.',
     // The wording of the official logo, kept as it is in every language.

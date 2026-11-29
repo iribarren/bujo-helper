@@ -209,6 +209,53 @@ describe('items placeholder', () => {
     });
 });
 
+describe('header', () => {
+    afterEach(async () => {
+        await useLanguage('en');
+    });
+
+    // hasIcon is whether node draws a hidden SVG icon.
+    function hasIcon(node: HTMLElement): boolean {
+        const svg = node.querySelector('svg');
+        return svg !== null && svg.getAttribute('aria-hidden') === 'true';
+    }
+
+    it('names its icon-only buttons for screen readers', () => {
+        expect(el('settings-open').getAttribute('aria-label')).toBe('Settings');
+        expect(el('settings-open').textContent).toBe('');
+        expect(hasIcon(el('settings-open'))).toBe(true);
+        expect(el('tour-open').getAttribute('aria-label')).toBe('Take the quick tour');
+        expect(hasIcon(el('tour-open'))).toBe(true);
+    });
+
+    it('keeps the quick tour button hidden until the tour exists', () => {
+        expect(el('tour-open').hidden).toBe(true);
+    });
+
+    it('translates the button names and the subtitle', async () => {
+        await useLanguage('es');
+        expect(el('settings-open').getAttribute('aria-label')).toBe(es['app.settings']);
+        expect(el('tour-open').getAttribute('aria-label')).toBe(es['app.tour']);
+        expect(el('app-tagline').textContent).toBe(es['app.tagline']);
+        await useLanguage('en');
+        expect(el('app-tagline').textContent).toBe(en['app.tagline']);
+    });
+
+    it('draws an icon on every section tab, beside its label', async () => {
+        for (const id of ['tab-download', 'tab-print', 'tab-pages']) expect(hasIcon(el(id)), id).toBe(true);
+        await useLanguage('es');
+        expect(el('tab-print').textContent).toBe(es['app.tabPrint']);
+        expect(hasIcon(el('tab-print'))).toBe(true);
+    });
+
+    it('credits the interface fonts in About, in both languages', async () => {
+        expect(el('settings-about').textContent).toContain(en['about.uiFonts']);
+        expect(en['about.uiFonts']).toContain('SIL Open Font License');
+        await useLanguage('es');
+        expect(el('settings-about').textContent).toContain(es['about.uiFonts']);
+    });
+});
+
 describe('tabs', () => {
     const key = (id: string, name: string) =>
         el(id).dispatchEvent(new KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true}));

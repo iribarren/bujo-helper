@@ -1,35 +1,241 @@
-/* Colors are CSS variables. The theme setting (theme.ts) sets data-theme
+/* "Washi & ink": cream dotted paper, soft stationery colours, rounded type
+   and a dash of handwriting.
+
+   Colors are CSS variables. The theme setting (theme.ts) sets data-theme
    on the root to "light" or "dark"; without it (System) the dark theme
    follows the system setting. color-scheme follows the theme, so native
    controls and scrollbars match. Keep --bg in sync with BackgroundColour in
    main.go. */
+
+/* --- fonts --- */
+
+/* The UI fonts, bundled (SIL Open Font License, credited in Settings,
+   About): Nunito for everything you read, Fredoka for headings and Caveat
+   for little asides only, never labels, errors or numbers. Only the weights
+   in use, Latin and Latin Extended, as WOFF2; Vite bundles each file from
+   its @fontsource package, so nothing loads from the network. */
+@font-face {
+    font-family: "Nunito";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("@fontsource/nunito/files/nunito-latin-400-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Nunito";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("@fontsource/nunito/files/nunito-latin-ext-400-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Nunito";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("@fontsource/nunito/files/nunito-latin-600-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Nunito";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("@fontsource/nunito/files/nunito-latin-ext-600-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Nunito";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("@fontsource/nunito/files/nunito-latin-700-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Nunito";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("@fontsource/nunito/files/nunito-latin-ext-700-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Nunito";
+    font-style: normal;
+    font-weight: 800;
+    font-display: swap;
+    src: url("@fontsource/nunito/files/nunito-latin-800-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Nunito";
+    font-style: normal;
+    font-weight: 800;
+    font-display: swap;
+    src: url("@fontsource/nunito/files/nunito-latin-ext-800-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Fredoka";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("@fontsource/fredoka/files/fredoka-latin-500-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Fredoka";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("@fontsource/fredoka/files/fredoka-latin-ext-500-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Fredoka";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("@fontsource/fredoka/files/fredoka-latin-600-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Fredoka";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("@fontsource/fredoka/files/fredoka-latin-ext-600-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Caveat";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("@fontsource/caveat/files/caveat-latin-500-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Caveat";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("@fontsource/caveat/files/caveat-latin-ext-500-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Caveat";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("@fontsource/caveat/files/caveat-latin-700-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Caveat";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("@fontsource/caveat/files/caveat-latin-ext-700-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
     color-scheme: light dark;
-    --bg: #f5f6f8;
-    --surface: #ffffff;
-    --border: #d5d9e0;
-    --text: #1d2330;
-    --muted: #667085;
-    --accent: #2f6fde;
-    --accent-hover: #255bb8;
-    --accent-soft: #e8effc;
+    /* Paper: the page and its dot grid, the cards on it, and their lines. */
+    --bg: #fbf5ec;
+    --dot: #e6d8c6;
+    --surface: #fffdf9;
+    --surface-soft: #fbf7f1;
+    /* A track (segmented control, count pill) and the pill raised on it. */
+    --paper-tint: #f3ece2;
+    --raised: #fffdf9;
+    --border: #e9dccb;
+    --border-strong: #e2d3c0;
+    --border-soft: #efe4d6;
+    --info-border: #cdbfae;
+    /* Ink. */
+    --text: #3d3445;
+    --muted: #6e6375;
+    --ink-soft: #574c60;
+    /* Rose, the accent: --accent fills, --accent-ink is rose text on paper,
+       --accent-text is text on a rose fill, --accent-soft-text on its soft
+       fill. */
+    --accent: #c25e63;
+    --accent-hover: #a94c52;
+    --accent-ink: #a94c52;
+    --accent-shadow: #8e3e43;
+    --accent-soft: #f7dedb;
+    --accent-soft-text: #7e3439;
+    --accent-line: #e2a7a4;
+    --accent-tint: #fdf1ef;
     --accent-text: #ffffff;
-    --ok: #1f8a4c;
-    --failed: #c8372d;
-    --cancelled: #8a919c;
-    --banner-bg: #fdecea;
-    --banner-border: #f1b5ae;
-    --track: #e3e6eb;
+    /* The other stationery colours: a fill, its soft variant, the text on
+       the soft variant, and (butter, sage) a darker ink for icons. */
+    --butter: #f6d88a;
+    --butter-soft: #fbebc0;
+    --butter-border: #e8cf86;
+    --butter-text: #4a3a10;
+    --butter-ink: #9a7419;
+    --sage: #9dbfa3;
+    --sage-soft: #dce8da;
+    --sage-text: #2f5a3d;
+    --sage-ink: #3f6b4e;
+    --lavender: #cdbfe6;
+    --lavender-soft: #e4dcf2;
+    --lavender-text: #4b3b78;
+    --stopped-soft: #ede7ef;
+    /* Handwritten asides (Caveat). */
+    --plum: #8a5a7a;
+    /* Washi tape: the two tones of each strip. */
+    --washi-rose: #f2b8b5;
+    --washi-rose-2: #f7cfcc;
+    --washi-butter: #f6d88a;
+    --washi-butter-2: #f9e4ae;
+    --washi-sage: #dce8da;
+    --washi-sage-2: #9dbfa3;
+    --washi-lavender: #cdbfe6;
+    --washi-lavender-2: #ddd3ef;
+    /* The label on the notebook logo. */
+    --logo-label: #fffdf9;
+    --ok: #3b7a4c;
+    --failed: #b23a48;
+    --cancelled: #7d7284;
+    --banner-bg: #fdf1ef;
+    --banner-border: #f2b8b5;
+    --track: #efe4d6;
     /* The round check badge on gallery cards: its ring and tick, and its
        fill when the card is not selected. */
     --badge-ring: #ffffff;
-    --badge-off: rgba(29, 35, 48, 0.35);
+    --badge-off: rgba(61, 52, 69, 0.35);
     /* The page placeholder in the Make pages preview, and its shadow. */
     --page: #ffffff;
-    --page-shadow: rgba(29, 35, 48, 0.18);
-    --radius: 6px;
-    --font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans",
+    --page-shadow: rgba(120, 90, 60, 0.22);
+    --shadow-card: 0 10px 30px rgba(120, 90, 60, 0.08);
+    --radius: 14px;
+    --radius-card: 22px;
+    --font: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans",
         "Helvetica Neue", Arial, sans-serif;
+    --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
+    --font-hand: "Caveat", cursive;
     --mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "DejaVu Sans Mono",
         "Liberation Mono", Menlo, monospace;
 }
@@ -38,51 +244,125 @@
     color-scheme: light;
 }
 
-/* The dark tokens, twice: for the Dark theme, and for System while the
-   system is dark. A selector and a media query cannot share one block, so
-   these two blocks must match. */
+/* "Night journal", the dark tokens, twice: for the Dark theme, and for
+   System while the system is dark. A selector and a media query cannot
+   share one block, so these two blocks must match. */
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #1b1e24;
-    --surface: #23272f;
-    --border: #3a404b;
-    --text: #e6e8ec;
-    --muted: #9aa3b2;
-    --accent: #4c8dff;
-    --accent-hover: #6aa0ff;
-    --accent-soft: #233a5e;
-    --accent-text: #0d1117;
-    --ok: #4cc27f;
-    --failed: #ff6b5e;
-    --cancelled: #8a919c;
-    --banner-bg: #3a2220;
-    --banner-border: #6b3631;
-    --track: #313641;
+    --bg: #24202b;
+    --dot: #3a3344;
+    --surface: #2e2936;
+    --surface-soft: #29242f;
+    --paper-tint: #221e28;
+    --raised: #3d3648;
+    --border: #4a4256;
+    --border-strong: #574d64;
+    --border-soft: #3a3344;
+    --info-border: #625870;
+    --text: #f1e9df;
+    --muted: #b3a8bd;
+    --ink-soft: #d9cfc4;
+    --accent: #e9969a;
+    --accent-hover: #f0abae;
+    --accent-ink: #efa3a7;
+    --accent-shadow: #b86e73;
+    --accent-soft: #4a2f38;
+    --accent-soft-text: #fbe3e4;
+    --accent-line: #8c5a60;
+    --accent-tint: #3a2a32;
+    --accent-text: #2a1e24;
+    --butter: #e8c770;
+    --butter-soft: #4a3f26;
+    --butter-border: #6e5e34;
+    --butter-text: #f6e3b0;
+    --butter-ink: #e8c770;
+    --sage: #9dc4a6;
+    --sage-soft: #2f4536;
+    --sage-text: #cfe6d4;
+    --sage-ink: #9dc4a6;
+    --lavender: #b5a6d9;
+    --lavender-soft: #3a3252;
+    --lavender-text: #dcd3f2;
+    --stopped-soft: #3a3444;
+    --plum: #d7a9c8;
+    --washi-rose: #a86a70;
+    --washi-rose-2: #b97b80;
+    --washi-butter: #b8995a;
+    --washi-butter-2: #c9aa6a;
+    --washi-sage: #4f6b57;
+    --washi-sage-2: #7fa489;
+    --washi-lavender: #7f72a0;
+    --washi-lavender-2: #8e80b0;
+    --logo-label: #f1e9df;
+    --ok: #9dc4a6;
+    --failed: #ff8f8a;
+    --cancelled: #9a90a3;
+    --banner-bg: #3e2730;
+    --banner-border: #6e3e48;
+    --track: #3a3344;
     --badge-off: rgba(0, 0, 0, 0.5);
-    --page: #d9dce2;
+    --page: #ece5da;
     --page-shadow: rgba(0, 0, 0, 0.5);
+    --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-        --bg: #1b1e24;
-        --surface: #23272f;
-        --border: #3a404b;
-        --text: #e6e8ec;
-        --muted: #9aa3b2;
-        --accent: #4c8dff;
-        --accent-hover: #6aa0ff;
-        --accent-soft: #233a5e;
-        --accent-text: #0d1117;
-        --ok: #4cc27f;
-        --failed: #ff6b5e;
-        --cancelled: #8a919c;
-        --banner-bg: #3a2220;
-        --banner-border: #6b3631;
-        --track: #313641;
+        --bg: #24202b;
+        --dot: #3a3344;
+        --surface: #2e2936;
+        --surface-soft: #29242f;
+        --paper-tint: #221e28;
+        --raised: #3d3648;
+        --border: #4a4256;
+        --border-strong: #574d64;
+        --border-soft: #3a3344;
+        --info-border: #625870;
+        --text: #f1e9df;
+        --muted: #b3a8bd;
+        --ink-soft: #d9cfc4;
+        --accent: #e9969a;
+        --accent-hover: #f0abae;
+        --accent-ink: #efa3a7;
+        --accent-shadow: #b86e73;
+        --accent-soft: #4a2f38;
+        --accent-soft-text: #fbe3e4;
+        --accent-line: #8c5a60;
+        --accent-tint: #3a2a32;
+        --accent-text: #2a1e24;
+        --butter: #e8c770;
+        --butter-soft: #4a3f26;
+        --butter-border: #6e5e34;
+        --butter-text: #f6e3b0;
+        --butter-ink: #e8c770;
+        --sage: #9dc4a6;
+        --sage-soft: #2f4536;
+        --sage-text: #cfe6d4;
+        --sage-ink: #9dc4a6;
+        --lavender: #b5a6d9;
+        --lavender-soft: #3a3252;
+        --lavender-text: #dcd3f2;
+        --stopped-soft: #3a3444;
+        --plum: #d7a9c8;
+        --washi-rose: #a86a70;
+        --washi-rose-2: #b97b80;
+        --washi-butter: #b8995a;
+        --washi-butter-2: #c9aa6a;
+        --washi-sage: #4f6b57;
+        --washi-sage-2: #7fa489;
+        --washi-lavender: #7f72a0;
+        --washi-lavender-2: #8e80b0;
+        --logo-label: #f1e9df;
+        --ok: #9dc4a6;
+        --failed: #ff8f8a;
+        --cancelled: #9a90a3;
+        --banner-bg: #3e2730;
+        --banner-border: #6e3e48;
+        --track: #3a3344;
         --badge-off: rgba(0, 0, 0, 0.5);
-        --page: #d9dce2;
+        --page: #ece5da;
         --page-shadow: rgba(0, 0, 0, 0.5);
+        --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.25);
     }
 }
 
@@ -98,19 +378,43 @@ body {
     margin: 0;
 }
 
+/* Dotted paper. */
 body {
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px);
+    background-size: 22px 22px;
     color: var(--text);
-    font: 14px/1.4 var(--font);
+    font: 14px/1.45 var(--font);
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
 }
 
 #app {
     display: flex;
     flex-direction: column;
-    gap: 12px;
     height: 100%;
-    padding: 14px 18px;
+    padding: 22px 28px 26px;
     overflow: auto;
+}
+
+/* The tabs join the panel below them, so the error banner and the key tip
+   move above the tabs. */
+.header {
+    order: -3;
+}
+
+#key-tip {
+    order: -2;
+}
+
+#banner {
+    order: -1;
+    margin-bottom: 12px;
 }
 
 [hidden] {
@@ -134,38 +438,79 @@ textarea {
 button,
 input,
 select {
-    height: 32px;
+    height: 44px;
 }
 
+/* The default button: a card with a line border that lifts on hover. */
 button {
-    padding: 0 14px;
-    border: 1px solid var(--border);
+    padding: 0 18px;
+    border: 1.5px solid var(--border-strong);
     border-radius: var(--radius);
     background: var(--surface);
+    font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
 }
 
-button:hover:not(:disabled) {
-    border-color: var(--accent);
+/* A button with an icon: the icon, then the label. */
+button:has(> .icon) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
 }
 
+/* Buttons with a look of their own do not lift. */
+button:not(.tab, .radio-button, .link-button, .icon-button, .pager-button, .font-picker-button, .info-dot,
+    .chip, .ghost, .recipes-pick, .plants-pick, .quotes-match):hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 var(--border-strong);
+}
+
+/* The next step, one per screen: rose, on a darker edge. */
 button.primary {
     background: var(--accent);
-    border-color: var(--accent);
+    border-color: var(--accent-hover);
     color: var(--accent-text);
-    font-weight: 600;
+    box-shadow: 0 3px 0 var(--accent-shadow);
 }
 
 button.primary:hover:not(:disabled) {
-    background: var(--accent-hover);
+    box-shadow: 0 5px 0 var(--accent-shadow);
+}
+
+/* A friendly secondary action, e.g. "Print these". */
+button.soft {
+    background: var(--butter-soft);
+    border-color: var(--butter-border);
+    color: var(--butter-text);
+}
+
+button.soft:hover:not(:disabled) {
+    box-shadow: 0 3px 0 var(--butter-border);
+}
+
+/* Something to try, e.g. "Try an example". */
+button.dashed {
+    border-style: dashed;
+}
+
+/* A quiet text action, e.g. "Stop". */
+button.ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--accent-ink);
+}
+
+button.ghost:hover:not(:disabled) {
+    background: var(--accent-tint);
 }
 
 /* A secondary action that leads elsewhere, such as "Print these covers". */
 button.accent-outline {
     border-color: var(--accent);
-    color: var(--accent);
-    font-weight: 600;
+    color: var(--accent-ink);
 }
 
 button:disabled,
@@ -180,49 +525,308 @@ input,
 select,
 textarea {
     min-width: 0;
-    padding: 0 8px;
-    border: 1px solid var(--border);
+    padding: 0 12px;
+    border: 1.5px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
 }
 
 input[readonly] {
+    background: var(--surface-soft);
     color: var(--muted);
 }
 
 :focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    outline-offset: 2px;
 }
 
+/* A square button with only an icon; its aria-label names it. */
 .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-color: var(--border);
+    font-size: 18px;
+    line-height: 1;
+}
+
+.icon-button:hover:not(:disabled) {
+    border-color: var(--accent-line);
+    background: var(--accent-tint);
+}
+
+/* The small × of a banner or of a picked item stays compact. */
+:is(.banner, .recipes-item, .plants-item, .quotes-picked) .icon-button {
+    width: auto;
     height: 24px;
     padding: 0 6px;
     border: none;
     background: transparent;
-    font-size: 18px;
+}
+
+/* A round choice with an optional icon, e.g. a media type. */
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    min-height: 44px;
+    padding: 0 14px;
+    border-color: var(--border);
+    border-radius: 999px;
+    font-size: 14px;
+}
+
+.chip:hover:not(:disabled) {
+    border-color: var(--accent-line);
+    transform: translateY(-1px);
+}
+
+.chip[aria-checked="true"],
+.chip[aria-pressed="true"],
+.chip.selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-soft-text);
+}
+
+.chip .icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+/* The "?" beside a label that needs a why. */
+.info-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1.5px solid var(--info-border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
     line-height: 1;
+    cursor: help;
+}
+
+.info-dot:hover:not(:disabled) {
+    border-color: var(--accent-line);
+    color: var(--text);
+}
+
+/* A numbered step, e.g. "1 What are you collecting?". */
+.step-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent-soft-text);
+    font: 600 15px/1 var(--font-display);
+}
+
+.step-badge.butter {
+    background: var(--butter-soft);
+    color: var(--butter-text);
+}
+
+.step-badge.sage {
+    background: var(--sage-soft);
+    color: var(--sage-text);
+}
+
+/* Washi tape: a decorative strip (aria-hidden), slightly askew; its
+   context places it, e.g. across the top edge of a card. */
+.washi {
+    display: block;
+    width: 96px;
+    height: 24px;
+    border-radius: 2px;
+    opacity: 0.95;
+    transform: rotate(-3deg);
+    pointer-events: none;
+}
+
+.washi.tilt-right {
+    transform: rotate(4deg);
+}
+
+.washi-rose {
+    background: repeating-linear-gradient(-45deg, var(--washi-rose) 0 7px, var(--washi-rose-2) 7px 14px);
+}
+
+.washi-butter {
+    background: repeating-linear-gradient(90deg, var(--washi-butter) 0 6px, var(--washi-butter-2) 6px 12px);
+}
+
+.washi-sage {
+    background-color: var(--washi-sage);
+    background-image: radial-gradient(var(--washi-sage-2) 2px, transparent 2.4px);
+    background-size: 10px 10px;
+}
+
+.washi-lavender {
+    background: repeating-linear-gradient(-45deg, var(--washi-lavender) 0 7px, var(--washi-lavender-2) 7px 14px);
+}
+
+/* Status stickers: a round label per state, the done ones a little
+   askew. */
+.sticker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.sticker .icon {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    stroke-width: 3;
+}
+
+.sticker:has(> .icon) {
+    padding-left: 8px;
+}
+
+.sticker-ok {
+    background: var(--sage-soft);
+    color: var(--sage-text);
+    transform: rotate(-2deg);
+}
+
+.sticker-busy {
+    background: var(--butter-soft);
+    color: var(--butter-text);
+}
+
+.sticker-failed {
+    background: var(--accent-soft);
+    color: var(--accent-soft-text);
+    transform: rotate(1.5deg);
+}
+
+.sticker-stopped {
+    background: var(--stopped-soft);
+    color: var(--ink-soft);
+}
+
+.sticker-wait {
+    background: var(--lavender-soft);
+    color: var(--lavender-text);
+}
+
+/* The three blinking dots of a busy sticker. */
+.busy-dots > span {
+    animation: busy-blink 1.2s infinite;
+}
+
+.busy-dots > span:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.busy-dots > span:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+@keyframes busy-blink {
+    0%,
+    100% {
+        opacity: 0.25;
+    }
+
+    50% {
+        opacity: 1;
+    }
 }
 
 /* --- header --- */
 
 .header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+/* The notebook mark: a rose cover with a spine, a label and a butter
+   ribbon, a little tilted. */
+.logo {
+    position: relative;
+    flex: none;
+    width: 48px;
+    height: 54px;
+    border-radius: 8px 12px 12px 8px;
+    background: var(--accent);
+    box-shadow: inset 6px 0 0 var(--accent-hover), 0 3px 0 var(--accent-shadow);
+    transform: rotate(-4deg);
+}
+
+.logo-label {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    width: 26px;
+    height: 14px;
+    border-radius: 4px;
+    background: var(--logo-label);
+}
+
+.logo-ribbon {
+    position: absolute;
+    top: -4px;
+    right: 10px;
+    width: 8px;
+    height: 30px;
+    background: var(--butter);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
 }
 
 .header h1 {
     margin: 0;
-    font-size: 18px;
-    font-weight: 600;
+    font-size: 28px;
+    line-height: 1.15;
+    letter-spacing: -0.2px;
+}
+
+.tagline {
+    margin: -2px 0 0;
+    font: 700 20px/1.15 var(--font-hand);
+    color: var(--plum);
 }
 
 .header-controls {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
 /* A button that looks like a link. */
@@ -231,12 +835,12 @@ input[readonly] {
     padding: 0;
     border: none;
     background: none;
-    color: var(--accent);
+    color: var(--accent-ink);
     text-decoration: underline;
 }
 
 .tip {
-    margin: -6px 0 0;
+    margin: -6px 0 12px;
     font-size: 12px;
     color: var(--muted);
     text-align: right;
@@ -318,7 +922,7 @@ input[readonly] {
 }
 
 .settings-dialog a {
-    color: var(--accent);
+    color: var(--accent-ink);
 }
 
 /* Sections shown: one block per section, its lists indented under it, the
@@ -546,7 +1150,7 @@ textarea {
     width: 100%;
     height: 170px;
     min-height: 90px;
-    padding: 8px;
+    padding: 10px 12px;
     resize: vertical;
     font-family: var(--mono);
     font-size: 13px;
@@ -767,11 +1371,85 @@ textarea {
     color: var(--text);
 }
 
+/* The window's sections: notebook index tabs, each in its own colour (rose,
+   butter, sage), the selected one in the panel's colour and joined to it,
+   with a coloured line along its foot. */
+.notebook-tabs {
+    position: relative;
+    z-index: 2;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-left: 18px;
+    border-bottom: none;
+}
+
+.notebook-tabs .tab {
+    --tab-tint: var(--accent-soft);
+    --tab-line: var(--washi-rose);
+    --tab-ink: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    min-height: 46px;
+    margin-bottom: 0;
+    padding: 12px 20px 14px;
+    border: none;
+    border-radius: 16px 16px 0 0;
+    background: var(--tab-tint);
+    color: var(--text);
+    font: 600 16px/1.2 var(--font-display);
+    transition: transform 0.12s ease;
+}
+
+.notebook-tabs .tab[data-tab="print"] {
+    --tab-tint: var(--butter-soft);
+    --tab-line: var(--butter);
+    --tab-ink: var(--butter-ink);
+}
+
+.notebook-tabs .tab[data-tab="pages"] {
+    --tab-tint: var(--sage-soft);
+    --tab-line: var(--sage);
+    --tab-ink: var(--sage-ink);
+}
+
+.notebook-tabs .tab .icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+.notebook-tabs .tab:hover:not(:disabled) {
+    transform: translateY(-2px);
+}
+
+.notebook-tabs .tab[aria-selected="true"] {
+    margin-bottom: -2px;
+    background: var(--surface);
+    box-shadow: inset 0 -2px 0 var(--tab-line), 0 0 0 1.5px var(--border);
+}
+
+.notebook-tabs .tab[aria-selected="true"]:hover {
+    transform: none;
+}
+
+.notebook-tabs .tab[aria-selected="true"] .icon {
+    color: var(--tab-ink);
+    stroke-width: 2;
+}
+
+/* A section's panel: a card under the tabs. */
 .panel {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 18px;
     flex: 1 1 auto;
+    padding: 22px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
 }
 
 /* A panel in two columns that fill the window height; long lists (results,
@@ -793,10 +1471,10 @@ textarea {
 
 /* The input or options column, on a surface like the canvas. */
 .column.side {
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+    padding: 18px;
+    border: 1.5px solid var(--border-soft);
+    border-radius: 20px;
+    background: var(--surface-soft);
     overflow-y: auto;
 }
 
@@ -862,46 +1540,46 @@ textarea {
 
 /* --- segmented control --- */
 
-/* A radio group of two to four joined buttons (Paper, Dot spacing). */
+/* A radio group of two to four choices (Paper, Dot spacing) on a tinted
+   track, the selected one a raised pill. */
 .segmented {
     display: flex;
-    border: 1px solid var(--border);
+    gap: 4px;
+    padding: 4px;
     border-radius: var(--radius);
-    background: var(--surface);
-    overflow: hidden;
+    background: var(--paper-tint);
 }
 
 .segmented .radio-button {
     /* Long labels (US Letter) get the room they need; the rest is shared. */
     flex: 1 1 auto;
     min-width: 0;
-    height: 30px;
-    padding: 0 8px;
+    height: auto;
+    min-height: 38px;
+    padding: 4px 8px;
     border: none;
-    border-radius: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink-soft);
     font-size: 13px;
+    line-height: 1.2;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.segmented .radio-button + .radio-button {
-    border-left: 1px solid var(--border);
-}
-
 .segmented .radio-button:hover:not(:disabled) {
-    color: var(--accent);
+    color: var(--text);
 }
 
 .segmented .radio-button[aria-checked="true"] {
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 600;
-    box-shadow: inset 0 0 0 1px var(--accent);
+    background: var(--raised);
+    color: var(--text);
+    box-shadow: 0 2px 0 var(--border-strong);
 }
 
-/* Inside the group, which clips anything outside it. */
+/* Inside the group's padding. */
 .segmented .radio-button:focus-visible {
-    outline-offset: -3px;
+    outline-offset: -2px;
 }
 
 /* --- print covers --- */
@@ -1326,7 +2004,7 @@ textarea {
 
 .field .recipes-pick[aria-current="true"],
 .field .plants-pick[aria-current="true"] {
-    color: var(--accent);
+    color: var(--accent-ink);
     font-weight: 600;
 }
 
@@ -1730,11 +2408,62 @@ textarea {
     }
 }
 
+/* No lifts, tilts or blinking with reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+    button,
+    .notebook-tabs .tab {
+        transition: none;
+    }
+
+    button:hover:not(:disabled),
+    .notebook-tabs .tab:hover:not(:disabled) {
+        transform: none !important;
+    }
+
+    .logo,
+    .washi,
+    .washi.tilt-right,
+    .sticker-ok,
+    .sticker-failed {
+        transform: none;
+    }
+
+    .busy-dots > span {
+        animation: none;
+    }
+}
+
 /* --- narrow windows --- */
 
 @media (max-width: 700px) {
     #app {
-        padding: 10px 12px;
+        padding: 12px 16px;
+    }
+
+    .header {
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+
+    .header h1 {
+        font-size: 24px;
+    }
+
+    .tagline {
+        font-size: 18px;
+    }
+
+    .notebook-tabs {
+        padding-left: 8px;
+    }
+
+    .notebook-tabs .tab {
+        padding: 10px 14px 12px;
+        font-size: 15px;
+    }
+
+    .panel {
+        padding: 14px;
     }
 
     .options {

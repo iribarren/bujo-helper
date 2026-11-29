@@ -8,22 +8,35 @@
 <body>
 <div id="app">
     <header class="header">
-        <h1>BuJo Helper</h1>
+        <div class="brand">
+            <!-- The notebook mark: a rose cover with a label and a butter ribbon. -->
+            <span class="logo" aria-hidden="true"><span class="logo-label"></span><span class="logo-ribbon"></span></span>
+            <div>
+                <h1>BuJo Helper</h1>
+                <p id="app-tagline" class="tagline" data-i18n="app.tagline">covers &amp; pages for your journal</p>
+            </div>
+        </div>
+        <!-- Icon-only buttons: main.ts draws each data-icon; the quick tour
+             stays hidden until it exists. -->
         <div class="header-controls">
-            <button id="settings-open" type="button" data-i18n="app.settings">Settings</button>
+            <button id="tour-open" class="icon-button" type="button" data-icon="question" hidden
+                    aria-label="Take the quick tour" data-i18n-aria-label="app.tour"></button>
+            <button id="settings-open" class="icon-button" type="button" data-icon="sliders"
+                    aria-label="Settings" data-i18n-aria-label="app.settings" data-i18n-title="app.settings"></button>
         </div>
     </header>
 
     <!-- main.ts writes the tip sentence around the Settings button. -->
     <p id="key-tip" class="tip" hidden><button id="key-tip-settings" class="link-button" type="button" data-i18n="app.settings">Settings</button></p>
 
-    <div id="tabs" class="tabs" role="tablist" aria-label="Sections" data-i18n-aria-label="app.sections">
+    <!-- Notebook index tabs: main.ts draws each data-icon before the label. -->
+    <div id="tabs" class="tabs notebook-tabs" role="tablist" aria-label="Sections" data-i18n-aria-label="app.sections">
         <button id="tab-download" class="tab" type="button" role="tab" data-tab="download" aria-selected="true"
-                aria-controls="panel-download" data-i18n="app.tabDownload">Download</button>
+                aria-controls="panel-download" data-icon="download"><span data-i18n="app.tabDownload">Download</span></button>
         <button id="tab-print" class="tab" type="button" role="tab" data-tab="print" aria-selected="false"
-                aria-controls="panel-print" tabindex="-1" data-i18n="app.tabPrint">Print covers</button>
+                aria-controls="panel-print" tabindex="-1" data-icon="printer"><span data-i18n="app.tabPrint">Print covers</span></button>
         <button id="tab-pages" class="tab" type="button" role="tab" data-tab="pages" aria-selected="false"
-                aria-controls="panel-pages" tabindex="-1" data-i18n="app.tabPages">Make pages</button>
+                aria-controls="panel-pages" tabindex="-1" data-icon="pencil"><span data-i18n="app.tabPages">Make pages</span></button>
     </div>
 
     <div id="banner" class="banner" role="alert" hidden>
@@ -298,6 +311,7 @@
         <p class="hint" data-i18n="about.fontsIntro">Lettering fonts bundled with the app, each under its own licence. Open one to read it.</p>
         <ul id="about-fonts" class="about-fonts"></ul>
         <p id="about-fonts-status" class="settings-status error" role="status"></p>
+        <p class="hint" data-i18n="about.uiFonts">The interface uses the Fredoka, Nunito and Caveat fonts (SIL Open Font License).</p>
         <p class="hint" data-i18n="about.pdfjs">The live preview uses pdf.js by Mozilla (Apache 2.0).</p>
         <p class="hint" data-i18n="about.bgg">Board game box art comes from the BoardGameGeek XML API.</p>
         <!-- The official "Powered by BGG" logo, unmodified; settings.ts sets the

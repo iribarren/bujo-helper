@@ -6,6 +6,8 @@ export const es: Messages = {
     // Header, tabs and banner.
     'app.mediaType': 'Tipo de medio',
     'app.settings': 'Ajustes',
+    'app.tagline': 'portadas y páginas para tu diario',
+    'app.tour': 'Hacer el recorrido rápido',
     'app.sections': 'Secciones',
     'app.tabDownload': 'Descargar',
     'app.tabPrint': 'Imprimir portadas',
@@ -443,6 +445,7 @@ export const es: Messages = {
     'about.licenceTitle': 'Licencia de {font}',
     'about.loading': 'Cargando…',
     'about.errLicence': 'No se ha podido leer la licencia: {error}',
+    'about.uiFonts': 'La interfaz usa las fuentes Fredoka, Nunito y Caveat (SIL Open Font License).',
     'about.pdfjs': 'La vista previa usa pdf.js de Mozilla (Apache 2.0).',
     'about.bgg': 'Las carátulas de los juegos de mesa proceden de la API XML de BoardGameGeek.',
     // The wording of the official logo, kept as it is in every language.
