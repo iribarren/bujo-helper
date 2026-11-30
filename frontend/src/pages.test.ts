@@ -5,10 +5,13 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 
 import {ExportPage, OpenFile, PreviewPage, SavePagesPrefs} from '../wailsjs/go/main/App';
 import {settings} from '../wailsjs/go/models';
+import {en} from './i18n/en';
+import {es} from './i18n/es';
 import {useLanguage} from './language';
 import {pageForms} from './pageForms';
 import {initPages, parseDefaults} from './pages';
 import {fakePdf, renders, resetFakePdfs} from './previewMock';
+import {clearToasts} from './toast';
 import type {View} from './view';
 
 vi.mock('pdfjs-dist/legacy/build/pdf.mjs', async () => (await import('./previewMock')).pdfjsMock);
@@ -197,6 +200,166 @@ describe('page kinds', () => {
         } finally {
             await useLanguage('en');
         }
+    });
+});
+
+describe('Make pages look', () => {
+    // The kinds with an icon and a description: every one but Cut-out.
+    const described = ['dotgrid', 'moon', 'calendar', 'habits', 'quotes', 'map', 'recipes', 'conversions', 'plants'] as const;
+
+    afterEach(async () => {
+        clearToasts();
+        await useLanguage('en');
+    });
+
+    // main.ts translates the markup (see main.test.ts › make pages).
+    it('heads the kinds rail "Pick a page", naming the radio group', () => {
+        expect(el('pages-kinds-label').textContent).toBe('Pick a page');
+        expect(el('pages-kinds-label').dataset.i18n).toBe('pages.kinds');
+        expect(en['pages.kinds']).toBe('Pick a page');
+        expect(el('pages-kinds').getAttribute('aria-labelledby')).toBe('pages-kinds-label');
+    });
+
+    it('draws an icon tile before each kind\'s label, none for an unknown kind', () => {
+        for (const id of described) {
+            const tile = radio('pages-kinds', id).querySelector('.kind-icon');
+            expect(tile, id).not.toBeNull();
+            expect(tile!.getAttribute('aria-hidden'), id).toBe('true');
+            expect(tile!.querySelector('svg.icon'), id).not.toBeNull();
+        }
+        expect(radio('pages-kinds', 'cutout').querySelector('.kind-icon')).toBeNull();
+        // The label stays the radio's name.
+        expect(radio('pages-kinds', 'habits').textContent).toBe('Habit tracker');
+    });
+
+    it('describes each kind in its tooltip, in the current language', async () => {
+        expect(radio('pages-kinds', 'habits').title).toBe('A box for every habit, every day of the month');
+        for (const id of described) expect(radio('pages-kinds', id).title, id).toBe(en[`pages.kindTip.${id}`]);
+        // No description: no tooltip that only repeats the label.
+        expect(radio('pages-kinds', 'cutout').title).toBe('');
+        await useLanguage('es');
+        for (const id of described) expect(radio('pages-kinds', id).title, id).toBe(es[`pages.kindTip.${id}`]);
+    });
+
+    it('keeps the arrow keys moving along the kinds', () => {
+        radio('pages-kinds', 'dotgrid').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true, cancelable: true}));
+        expect(checked('pages-kinds')).toBe('cutout');
+        expect(document.activeElement).toBe(radio('pages-kinds', 'cutout'));
+    });
+
+    it('describes the chosen kind under its title, following the choice and the language', async () => {
+        expect(el('pages-kind-desc').textContent).toBe(en['pages.kindTip.dotgrid']);
+        expect(el('pages-kind-desc').hidden).toBe(false);
+        radio('pages-kinds', 'map').click();
+        expect(el('pages-kind-title').textContent).toBe('Visited map');
+        expect(el('pages-kind-desc').textContent).toBe('A map to colour in the places you have been');
+        await useLanguage('es');
+        expect(el('pages-kind-desc').textContent).toBe(es['pages.kindTip.map']);
+        radio('pages-kinds', 'cutout').click();
+        expect(el('pages-kind-desc').textContent).toBe('');
+        expect(el('pages-kind-desc').hidden).toBe(true);
+    });
+
+    it('draws the Lettering options as a card, as in Print covers', () => {
+        expect(el('pages-group-lettering').classList.contains('lettering-card')).toBe(true);
+    });
+
+    it('pages the preview with icon buttons that have tooltips', async () => {
+        for (const [id, iconName, key] of [['pages-prev', 'chevron-left', 'preview.prev'], ['pages-next', 'chevron-right', 'preview.next']] as const) {
+            const button = el<HTMLButtonElement>(id);
+            expect(button.classList.contains('icon-button'), id).toBe(true);
+            expect(button.dataset.icon, id).toBe(iconName);
+            expect(button.textContent, id).toBe('');
+            expect(button.dataset.i18nTitle, id).toBe(key);
+            expect(button.dataset.i18nAriaLabel, id).toBe(key);
+            expect(button.getAttribute('aria-label'), id).toBe(en[key]);
+        }
+        // One page: neither way to go.
+        await previewDone();
+        expect(el<HTMLButtonElement>('pages-prev').disabled).toBe(true);
+        expect(el<HTMLButtonElement>('pages-next').disabled).toBe(true);
+    });
+
+    it('says the page prints at true size beside Save PDF', () => {
+        expect(el('pages-print-note').textContent).toBe('Prints at true size. Check “Actual size” in your print dialog.');
+        expect(el('pages-print-note').dataset.i18n).toBe('pages.printNote');
+        expect(en['pages.printNote']).toBe(el('pages-print-note').textContent);
+    });
+
+    it('saves with the printer button, its tooltip and the Ctrl+P shortcut', () => {
+        const button = el<HTMLButtonElement>('pages-export');
+        expect(button.classList.contains('primary')).toBe(true);
+        expect(button.textContent).toBe('Save PDF');
+        expect(button.dataset.icon).toBe('printer');
+        expect(button.dataset.shortcut).toBe('Ctrl+P');
+        expect(button.dataset.i18nTitle).toBe('print.savePdfTitle');
+        expect(en['print.savePdfTitle']).toBe('Saves a print-ready PDF');
+    });
+
+    it('toasts the saved PDF with Open PDF, keeping the status line', async () => {
+        vi.mocked(ExportPage).mockResolvedValueOnce('/out/dotgrid_A5.pdf');
+        await previewDone();
+        el('pages-export').click();
+        await vi.waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+        const toast = document.querySelector<HTMLElement>('.toast')!;
+        expect(toast.textContent).toContain('PDF saved');
+        expect(toast.textContent).toContain('dotgrid_A5.pdf: 1 page');
+        expect(el('pages-status').textContent).toBe('Saved dotgrid_A5.pdf: 1 page');
+        expect(el('pages-open-pdf').hidden).toBe(false);
+        const open = Array.from(toast.querySelectorAll('button')).find((b) => b.textContent === 'Open PDF');
+        expect(open).toBeTruthy();
+        vi.mocked(OpenFile).mockClear();
+        open!.click();
+        expect(OpenFile).toHaveBeenCalledWith('/out/dotgrid_A5.pdf');
+    });
+
+    // toastDetail is the detail line of the newest toast.
+    function toastDetail(): string | null {
+        const toasts = document.querySelectorAll<HTMLElement>('.toast');
+        return toasts[toasts.length - 1]?.querySelector('.toast-detail')?.textContent ?? null;
+    }
+
+    it('toasts only the file name when saved before the preview counts the pages', async () => {
+        await previewDone();
+        let answer: (info: {url: string; pages: number}) => void = () => {};
+        vi.mocked(PreviewPage).mockClear();
+        vi.mocked(PreviewPage).mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+        radio('pages-paper', 'a4').click();
+        await vi.waitFor(() => expect(PreviewPage).toHaveBeenCalledTimes(1));
+        vi.mocked(ExportPage).mockResolvedValueOnce('/out/dotgrid_A4.pdf');
+        el('pages-export').click();
+        await vi.waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+        expect(document.querySelector('.toast-message')?.textContent).toBe('PDF saved');
+        expect(toastDetail()).toBe('dotgrid_A4.pdf');
+        expect(el('pages-status').textContent).toBe('Saved dotgrid_A4.pdf');
+        answer({url: '/preview?id=1', pages: 1});
+        await previewDone();
+    });
+
+    it('toasts only the file name when saved after the preview failed', async () => {
+        await previewDone();
+        deps.showError.mockClear();
+        vi.mocked(PreviewPage).mockRejectedValueOnce(new Error('boom'));
+        radio('pages-paper', 'b5').click();
+        await vi.waitFor(() => expect(el('pages-preview-message').textContent).toBe('Could not show the preview: boom'));
+        vi.mocked(ExportPage).mockResolvedValueOnce('/out/dotgrid_B5.pdf');
+        el('pages-export').click();
+        await vi.waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+        expect(toastDetail()).toBe('dotgrid_B5.pdf');
+        expect(el('pages-status').textContent).toBe('Saved dotgrid_B5.pdf');
+        expect(deps.showError).not.toHaveBeenCalledWith(expect.stringContaining('Could not export'));
+    });
+
+    it('toasts nothing when the save dialog is cancelled or saving fails', async () => {
+        vi.mocked(ExportPage).mockClear();
+        vi.mocked(ExportPage).mockResolvedValueOnce('');
+        el('pages-export').click();
+        await vi.waitFor(() => expect(el<HTMLButtonElement>('pages-export').disabled).toBe(false));
+        vi.mocked(ExportPage).mockRejectedValueOnce(new Error('disk full'));
+        el('pages-export').click();
+        await vi.waitFor(() => expect(ExportPage).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(el<HTMLButtonElement>('pages-export').disabled).toBe(false));
+        expect(document.querySelector('.toast')).toBeNull();
     });
 });
 

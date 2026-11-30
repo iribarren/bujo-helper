@@ -6,6 +6,8 @@ import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {GetSettings, LetteringFonts, SaveSettings} from '../wailsjs/go/main/App';
 import {BrowserOpenURL} from '../wailsjs/runtime/runtime';
 import {applyDom, setLang} from './i18n';
+import {icon} from './icons';
+import {fontFamily} from './lettering';
 import {initSettings, type SettingsDialog} from './settings';
 
 // Fonts as LetteringFonts sends them (see app.go): the Go fonts first, an
@@ -181,10 +183,10 @@ describe('BoardGameGeek token', () => {
         const input = el<HTMLInputElement>('bgg-token');
         const toggle = el<HTMLButtonElement>('bgg-token-toggle');
         expect(input.type).toBe('password');
-        expect(toggle.textContent).toBe('Show');
+        expect(toggle.getAttribute('aria-pressed')).toBe('false');
         toggle.click();
         expect(input.type).toBe('text');
-        expect(toggle.textContent).toBe('Hide');
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
         toggle.click();
         expect(input.type).toBe('password');
     });
@@ -592,5 +594,123 @@ describe('Settings tabs', () => {
         setLang('es');
         applyDom(document);
         expect(names.map((name) => tab(name).textContent)).toEqual(['General', 'Claves de API', 'Acerca de']);
+    });
+});
+
+describe('Settings look', () => {
+    const toggles: Array<[toggle: string, input: string]> = [
+        ['tmdb-key-toggle', 'tmdb-key'],
+        ['igdb-secret-toggle', 'igdb-secret'],
+        ['bhl-key-toggle', 'bhl-key'],
+        ['bgg-token-toggle', 'bgg-token'],
+    ];
+
+    // drawn is whether node holds the icon name, as icons.ts draws it.
+    function drawn(node: Element | null | undefined, name: Parameters<typeof icon>[0]): boolean {
+        const svg = node?.querySelector(':scope > svg.icon');
+        return svg != null && svg.innerHTML === icon(name).innerHTML;
+    }
+
+    afterEach(() => {
+        el('settings-close').click();
+    });
+
+    it('tapes a washi strip to the dialog and heads it with its title', () => {
+        const strip = el('settings-dialog').querySelector(':scope > .washi');
+        expect(strip?.getAttribute('aria-hidden')).toBe('true');
+        expect(el('settings-title').closest('.dialog-head')?.querySelector('[data-icon="sliders"]')?.getAttribute('aria-hidden')).toBe('true');
+        expect(el('settings-title').textContent).toBe('Settings');
+    });
+
+    it('shows its tabs as notebook index tabs, with Close quiet and Save the main action', () => {
+        expect(el('settings-tabs').classList.contains('notebook-tabs')).toBe(true);
+        const icons = Array.from(el('settings-tabs').querySelectorAll<HTMLElement>('[role="tab"]'), (tab) => tab.dataset.icon);
+        expect(icons).toEqual(['sliders', 'key', 'info']);
+        expect(el('settings-close').classList.contains('ghost')).toBe(true);
+        expect(el('settings-save').classList.contains('primary')).toBe(true);
+    });
+
+    for (const [id, inputId] of toggles) {
+        it(`shows and hides ${inputId} with an eye button that says what it does`, async () => {
+            dialog.open('keys');
+            await vi.waitFor(() => expect(el<HTMLDialogElement>('settings-dialog').open).toBe(true));
+            const toggle = el<HTMLButtonElement>(id);
+            const input = el<HTMLInputElement>(inputId);
+            expect(toggle.classList.contains('icon-button')).toBe(true);
+            expect(toggle.getAttribute('aria-controls')).toBe(inputId);
+            expect(toggle.getAttribute('aria-label')).toBe('Show key');
+            expect(toggle.getAttribute('aria-pressed')).toBe('false');
+            expect(toggle.title).toBe('Show key');
+            expect(toggle.textContent).toBe('');
+            expect(drawn(toggle, 'eye')).toBe(true);
+
+            toggle.click();
+            expect(input.type).toBe('text');
+            expect(toggle.getAttribute('aria-pressed')).toBe('true');
+            expect(toggle.getAttribute('aria-label')).toBe('Show key');
+            expect(toggle.title).toBe('Hide key');
+            expect(drawn(toggle, 'eye-off')).toBe(true);
+
+            // Opening again masks it.
+            el('settings-close').click();
+            dialog.open('keys');
+            await vi.waitFor(() => expect(el<HTMLDialogElement>('settings-dialog').open).toBe(true));
+            expect(input.type).toBe('password');
+            expect(toggle.getAttribute('aria-pressed')).toBe('false');
+            expect(drawn(toggle, 'eye')).toBe(true);
+        });
+    }
+
+    it('names the eye buttons in Spanish', () => {
+        const toggle = el<HTMLButtonElement>('tmdb-key-toggle');
+        setLang('es');
+        applyDom(document);
+        expect(toggle.getAttribute('aria-label')).toBe('Mostrar clave');
+        expect(toggle.title).toBe('Mostrar clave');
+        toggle.click();
+        expect(toggle.title).toBe('Ocultar clave');
+        toggle.click();
+    });
+
+    it('shows the TMDB notice as a soft note', () => {
+        const notice = el('settings-panel-keys').querySelector('.notice');
+        expect(notice?.textContent).toContain('This product uses the TMDB API');
+    });
+
+    it('draws a swatch beside each theme: paper, night journal and half of each', () => {
+        const radios = Array.from(el('theme').querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+        expect(radios.map((r) => r.querySelector('.theme-swatch')?.className)).toEqual([
+            'theme-swatch theme-swatch-system',
+            'theme-swatch theme-swatch-light',
+            'theme-swatch theme-swatch-dark',
+        ]);
+        for (const radio of radios) expect(radio.querySelector('.theme-swatch')?.getAttribute('aria-hidden')).toBe('true');
+        expect(radios.map((r) => r.textContent)).toEqual(['System', 'Light', 'Dark']);
+    });
+
+    it('draws the icon of each section, media type and page kind in the Sections tree', async () => {
+        dialog.open();
+        await vi.waitFor(() => expect(el('view-config').querySelector('[data-list="pageKind"] input[data-item="moon"]')).toBeTruthy());
+        const legendIcon = (section: string) => el('view-config').querySelector(`[data-section="${section}"] > legend .view-section-title`);
+        expect(drawn(legendIcon('download'), 'download')).toBe(true);
+        expect(drawn(legendIcon('print'), 'printer')).toBe(true);
+        expect(drawn(legendIcon('pages'), 'pencil')).toBe(true);
+        const item = (list: string, id: string) =>
+            el('view-config').querySelector(`[data-list="${list}"] input[data-item="${id}"]`)?.closest('label');
+        expect(drawn(item('media', 'books'), 'books')).toBe(true);
+        expect(drawn(item('pageKind', 'moon'), 'moon')).toBe(true);
+        // Lists without icons, and list titles, show text only.
+        expect(item('paper', 'a4')?.querySelector('svg')).toBeNull();
+        expect(el('view-config').querySelector('.view-list-title svg')).toBeNull();
+        expect(item('media', 'books')?.textContent).toBe('Books');
+    });
+
+    it('writes each font name in its own font', async () => {
+        dialog.open('about');
+        await vi.waitFor(() => expect(el('about-fonts').querySelectorAll('details').length).toBe(fontList.length));
+        for (const font of fontList) {
+            const name = el('about-fonts').querySelector<HTMLElement>(`details[data-font="${font.id}"] .about-font-name`);
+            expect(name?.style.fontFamily, font.id).toBe(fontFamily(font.id));
+        }
     });
 });

@@ -46,6 +46,10 @@ export function ImportCSV() {
   return window['go']['main']['App']['ImportCSV']();
 }
 
+export function ImportCSVPath(arg1) {
+  return window['go']['main']['App']['ImportCSVPath'](arg1);
+}
+
 export function ImportRecipes() {
   return window['go']['main']['App']['ImportRecipes']();
 }
@@ -56,6 +60,10 @@ export function LetteringFonts() {
 
 export function ListCovers(arg1) {
   return window['go']['main']['App']['ListCovers'](arg1);
+}
+
+export function MarkTourSeen() {
+  return window['go']['main']['App']['MarkTourSeen']();
 }
 
 export function MediaTypes() {
@@ -108,6 +116,10 @@ export function PrintPapers() {
 
 export function PrintSizes() {
   return window['go']['main']['App']['PrintSizes']();
+}
+
+export function RetryItem(arg1) {
+  return window['go']['main']['App']['RetryItem'](arg1);
 }
 
 export function SavePagesPrefs(arg1) {

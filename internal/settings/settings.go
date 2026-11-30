@@ -41,6 +41,10 @@ type Settings struct {
 	// View is which parts of the app are shown. The zero value shows
 	// everything.
 	View ViewPrefs `json:"view,omitzero"`
+	// TourSeen is whether the quick tour was shown (finished or skipped):
+	// the app shows it once, on its own. Files saved before it existed
+	// load as false, so the tour shows once after an update too.
+	TourSeen bool `json:"tourSeen,omitempty"`
 }
 
 // AlwaysShownSection is the section that can never be hidden: Print.

@@ -4,10 +4,12 @@
 // An optional section has a checkbox that hides it; unticking it keeps the
 // item choices and greys out its lists. Print is always shown. Each list has
 // an all/none checkbox, and keeps at least one item ticked: the last ticked
-// one cannot be unticked, and "none" leaves the list's default.
+// one cannot be unticked, and "none" leaves the list's default. Sections,
+// media types and page kinds show their icons.
 
 import {settings} from '../wailsjs/go/models';
 import {label, onLangChange, t} from './i18n';
+import {icon, isIconName, type IconName} from './icons';
 import {
     SECTIONS,
     defaultItem,
@@ -53,14 +55,24 @@ interface ListPart {
     note?: HTMLParagraphElement;
 }
 
-// check is a <label> holding a checkbox and the span with its text.
-function check(className: string): {label: HTMLLabelElement; box: HTMLInputElement; text: HTMLSpanElement} {
+// The icon of each section: its tab's icon.
+const SECTION_ICONS: Record<string, IconName> = {download: 'download', print: 'printer', pages: 'pencil'};
+
+// The lists whose item IDs name their icons (icons.ts): media types and
+// page kinds.
+const ICON_LISTS = new Set(['media', 'pageKind']);
+
+// check is a <label> holding a checkbox, an optional icon (hidden from
+// screen readers) and the span with its text.
+function check(className: string, iconName?: string): {label: HTMLLabelElement; box: HTMLInputElement; text: HTMLSpanElement} {
     const node = document.createElement('label');
     node.className = `view-check ${className}`.trim();
     const box = document.createElement('input');
     box.type = 'checkbox';
     const text = document.createElement('span');
-    node.append(box, text);
+    node.append(box);
+    if (isIconName(iconName)) node.append(icon(iconName, 18));
+    node.append(text);
     return {label: node, box, text};
 }
 
@@ -129,7 +141,7 @@ export function initViewConfig(container: HTMLElement, onChange: () => void): Vi
         node.className = 'view-section';
         node.dataset.section = section.id;
         const legend = document.createElement('legend');
-        const head = check('view-section-title');
+        const head = check('view-section-title', SECTION_ICONS[section.id]);
         legend.append(head.label);
         const body = document.createElement('div');
         body.className = 'view-lists';
@@ -166,7 +178,7 @@ export function initViewConfig(container: HTMLElement, onChange: () => void): Vi
     // show puts a loaded list's items in, as checkboxes.
     function show(part: ListPart, items: ViewItem[]) {
         const rows = items.map((item) => {
-            const row = check('view-item');
+            const row = check('view-item', ICON_LISTS.has(part.list.id) ? item.id : undefined);
             row.box.dataset.item = item.id;
             row.box.addEventListener('change', () => {
                 refresh(part);

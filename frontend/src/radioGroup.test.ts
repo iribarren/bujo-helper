@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
-import {initRadioGroup, type RadioGroup} from './radioGroup';
+import {initRadioGroup, mirrorSelect, type RadioGroup} from './radioGroup';
 
 const OPTIONS = [
     {value: 'books', label: 'Books'},
@@ -130,5 +130,119 @@ describe('initRadioGroup', () => {
         expect(radio('books').classList.contains('swatch-button')).toBe(false);
         expect(radio('books').hasAttribute('aria-label')).toBe(false);
         expect(radio('books').children).toHaveLength(0);
+    });
+
+    it("shows an option's icon before its label, named by the label alone", () => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        group.replaceOptions([
+            {value: 'books', label: 'Books', icon: svg},
+            {value: 'other', label: 'Other'},
+        ]);
+        const books = radio('books');
+        expect(books.firstElementChild).toBe(svg);
+        expect(svg.getAttribute('aria-hidden')).toBe('true');
+        expect(books.querySelector('span')?.textContent).toBe('Books');
+        expect(books.textContent).toBe('Books');
+        expect(books.hasAttribute('aria-label')).toBe(false);
+        expect(books.title).toBe('Books');
+        expect(radio('other').children).toHaveLength(0);
+        // The keyboard still moves between icon radios.
+        key('books', 'ArrowRight');
+        expect(group.value).toBe('other');
+    });
+});
+
+describe('radio class', () => {
+    it('gives every radio the class, e.g. chip, keeping radio-button', () => {
+        document.body.innerHTML = '<div id="chips" role="radiogroup"></div>';
+        const chips = document.getElementById('chips') as HTMLDivElement;
+        const chipGroup = initRadioGroup(chips, () => undefined, {radioClass: 'chip'});
+        chipGroup.replaceOptions(OPTIONS);
+        for (const node of Array.from(chips.querySelectorAll('[role="radio"]'))) {
+            expect(node.className).toBe('radio-button chip');
+        }
+    });
+});
+
+describe('detail line', () => {
+    it('shows a second line under the label, and no tooltip for an empty title', () => {
+        group.replaceOptions([
+            {value: 'mini', label: 'Mini', detail: '2.5 cm · 81/page', title: ''},
+            {value: 'large', label: 'Large'},
+        ]);
+        const mini = radio('mini');
+        expect(mini.querySelector('.radio-label')?.textContent).toBe('Mini');
+        expect(mini.querySelector('.radio-detail')?.textContent).toBe('2.5 cm · 81/page');
+        expect(mini.hasAttribute('title')).toBe(false);
+        expect(radio('large').children).toHaveLength(0);
+        expect(radio('large').title).toBe('Large');
+    });
+});
+
+describe('replacing the options', () => {
+    it('keeps focus on the radio of the same value', () => {
+        radio('movies').focus();
+        group.replaceOptions(OPTIONS.map((o) => ({...o, label: `${o.label}!`})));
+        expect(document.activeElement).toBe(radio('movies'));
+        expect(radio('movies').textContent).toBe('Movies!');
+    });
+
+    it('does not take focus when no radio had it', () => {
+        document.body.insertAdjacentHTML('beforeend', '<input id="elsewhere">');
+        const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
+        elsewhere.focus();
+        group.replaceOptions(OPTIONS);
+        expect(document.activeElement).toBe(elsewhere);
+    });
+});
+
+describe('mirrorSelect', () => {
+    let select: HTMLSelectElement;
+    let tiles: HTMLDivElement;
+    let changes: Mock<() => void>;
+
+    beforeEach(() => {
+        document.body.innerHTML = '<select id="s" hidden><option value="a">A</option><option value="b">B</option></select>'
+            + '<div id="tiles" role="radiogroup"></div>';
+        select = document.getElementById('s') as HTMLSelectElement;
+        tiles = document.getElementById('tiles') as HTMLDivElement;
+        changes = vi.fn<() => void>();
+        select.addEventListener('change', changes);
+    });
+
+    const tile = (value: string) => tiles.querySelector<HTMLButtonElement>(`[role="radio"][data-value="${value}"]`)!;
+
+    it('shows the options of the select as radios, its value checked', () => {
+        select.value = 'b';
+        const mirror = mirrorSelect(select, tiles, (option) => ({title: `About ${option.textContent}`}), {radioClass: 'tile'});
+        expect(Array.from(tiles.querySelectorAll('[role="radio"]'), (r) => r.textContent)).toEqual(['A', 'B']);
+        expect(tile('b').getAttribute('aria-checked')).toBe('true');
+        expect(tile('a').title).toBe('About A');
+        expect(tile('a').className).toBe('radio-button tile');
+        expect(mirror.group.value).toBe('b');
+    });
+
+    it('sets the select and reports a change when the user picks a radio', () => {
+        mirrorSelect(select, tiles);
+        tile('b').click();
+        expect(select.value).toBe('b');
+        expect(changes).toHaveBeenCalledTimes(1);
+        tile('b').click();
+        expect(changes).toHaveBeenCalledTimes(1);
+    });
+
+    it('follows the select on sync: new options, value and disabled, keeping unchanged radios', () => {
+        const mirror = mirrorSelect(select, tiles);
+        const a = tile('a');
+        select.value = 'b';
+        select.disabled = true;
+        mirror.sync();
+        expect(tile('a')).toBe(a);
+        expect(tile('b').getAttribute('aria-checked')).toBe('true');
+        expect(tile('a').disabled).toBe(true);
+        select.append(new Option('C', 'c'));
+        mirror.sync();
+        expect(tiles.querySelectorAll('[role="radio"]')).toHaveLength(3);
+        expect(changes).not.toHaveBeenCalled();
     });
 });

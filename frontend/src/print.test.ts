@@ -1,12 +1,16 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
-import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
-import {ExportPDF, ListCovers, PreviewPDF, PrintCropModes, PrintFormats, PrintPages, PrintPapers, PrintSizes, SavePrintPrefs} from '../wailsjs/go/main/App';
+import {ChooseFolder, ExportPDF, ListCovers, OpenFile, PreviewPDF, PrintCropModes, PrintFormats, PrintPages, PrintPapers, PrintSizes, SavePrintPrefs} from '../wailsjs/go/main/App';
 import {main, settings, sheet} from '../wailsjs/go/models';
+import {en} from './i18n/en';
+import {es} from './i18n/es';
 import {useLanguage} from './language';
-import {activeCrop, initPrint, perPageOf, sizePerPageOf, usesCutOf, usesSizeOf, type SelectionShape} from './print';
+import {fontFamily} from './lettering';
+import {activeCrop, initPrint, perPageOf, sizeDetail, sizePerPageOf, usesCutOf, usesSizeOf, type SelectionShape} from './print';
+import {clearToasts} from './toast';
 import {fakePdf, renders, resetFakePdfs} from './previewMock';
 import type {View} from './view';
 
@@ -253,7 +257,7 @@ describe('Print covers tab', () => {
     describe('option groups', () => {
         it('group the options in fieldsets with legends', () => {
             const legends = Array.from(el('print-options').querySelectorAll('fieldset > legend'), (l) => l.textContent);
-            expect(legends).toEqual(['Covers', 'Layout', 'Page', 'Lettering']);
+            expect(legends).toEqual(['Covers from', 'What do you want to print?', 'Page', 'Lettering']);
             const groupOf = (id: string) => el(id).closest('fieldset')?.id;
             expect(groupOf('print-dir')).toBe('print-group-covers');
             expect(groupOf('print-format')).toBe('print-group-layout');
@@ -312,6 +316,19 @@ describe('Print covers tab', () => {
                 paper.hidden = false;
                 credits.hidden = false;
             }
+        });
+    });
+
+    describe('hint info dots', () => {
+        it('sit beside the Paper and Cut captions, carrying their hints', () => {
+            for (const id of ['print-paper', 'print-cut']) {
+                const control = el(id);
+                const caption = document.getElementById(control.getAttribute('aria-labelledby') ?? '');
+                const dot = caption?.nextElementSibling;
+                expect(dot?.classList.contains('info-dot'), id).toBe(true);
+                expect((dot as HTMLElement).title, id).toBe(control.title);
+            }
+            expect(el<HTMLLabelElement>('print-cut-field').htmlFor).toBe('print-cut');
         });
     });
 
@@ -446,7 +463,7 @@ describe('Print covers tab', () => {
             expect(group.classList.contains('segmented')).toBe(true);
             expect(group.closest('.toolbar')).not.toBeNull();
             expect(group.getAttribute('aria-label')).toBe('View');
-            expect(Array.from(group.querySelectorAll('[role="radio"]'), (r) => r.textContent)).toEqual(['Gallery', 'Preview']);
+            expect(Array.from(group.querySelectorAll('[role="radio"]'), (r) => r.textContent)).toEqual(['Pick covers', 'Preview']);
             expect(view()).toBe('gallery');
             expect(el('gallery').hidden).toBe(false);
             expect(el('print-preview').hidden).toBe(true);
@@ -602,7 +619,7 @@ describe('Print covers tab', () => {
         it('follows the language', async () => {
             await useLanguage('es');
             try {
-                expect(Array.from(el('print-view').querySelectorAll('[role="radio"]'), (r) => r.textContent)).toEqual(['Galería', 'Vista previa']);
+                expect(Array.from(el('print-view').querySelectorAll('[role="radio"]'), (r) => r.textContent)).toEqual(['Elegir portadas', 'Vista previa']);
                 expect(el('print-view').getAttribute('aria-label')).toBe('Vista');
             } finally {
                 await useLanguage('en');
@@ -1292,6 +1309,361 @@ describe('Print covers page count', () => {
             // Another selection may not be square: the 2:3 counts until it is counted.
             uncheck(0);
             expect(sizeOption('standard')).toBe('Standard · 70 mm (12 per page)');
+        });
+    });
+});
+
+describe('sizeDetail', () => {
+    afterEach(async () => {
+        await useLanguage('en');
+    });
+
+    const mini = main.PrintSizeInfo.createFrom({id: 'mini', label: 'Mini', coverHeight: 25});
+
+    it('is the height in centimetres and, once known, the count a page', async () => {
+        expect(sizeDetail(mini, 81)).toBe('2.5 cm · 81/page');
+        expect(sizeDetail(mini)).toBe('2.5 cm');
+        await useLanguage('es');
+        expect(sizeDetail(mini, 81)).toBe('2,5 cm · 81/pág.');
+    });
+
+    it('is the count alone without a height', () => {
+        const bare = main.PrintSizeInfo.createFrom({id: 'x', label: 'X', coverHeight: 0});
+        expect(sizeDetail(bare, 9)).toBe('9/page');
+        expect(sizeDetail(bare)).toBeUndefined();
+    });
+});
+
+describe('Print covers look', () => {
+    function el<T extends HTMLElement>(id: string): T {
+        const node = document.getElementById(id);
+        if (!node) throw new Error(`missing #${id}`);
+        return node as T;
+    }
+
+    const crops = [
+        {id: 'none', label: 'None', usesSize: true, usesCut: true, frames: 1, default: true},
+        {id: 'square', label: 'Square', usesSize: true, usesCut: true, frames: 1, default: false},
+    ];
+    let goToDownload: Mock<() => void>;
+
+    // mount shows a fresh tab on a folder with images (or the listing
+    // given) and waits for its lists to load.
+    async function mount(listing?: () => Promise<main.CoverView[]>) {
+        vi.mocked(PrintCropModes).mockResolvedValueOnce(crops.map((c) => main.PrintCropModeInfo.createFrom(c)));
+        if (listing) vi.mocked(ListCovers).mockImplementationOnce(listing);
+        const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+        document.body.innerHTML = html.slice(html.indexOf('<body>') + '<body>'.length, html.indexOf('</body>'));
+        goToDownload = vi.fn<() => void>();
+        const tab = initPrint({
+            outputFolder: () => '/covers',
+            showError: () => {},
+            hideError: () => {},
+            mediaTypes: () => [],
+            mediaType: () => 'books',
+            previewDelay: 0,
+            goToDownload,
+        });
+        await vi.waitFor(() => expect(el<HTMLSelectElement>('print-format').options.length).toBe(formatList.length));
+        await vi.waitFor(() => expect(el('print-font-list').children.length).toBe(fontList.length));
+        tab.activate();
+        return tab;
+    }
+
+    function tiles(): HTMLButtonElement[] {
+        return Array.from(el('print-format-tiles').querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    }
+
+    function tile(id: string): HTMLButtonElement {
+        const node = tiles().find((t) => t.dataset.value === id);
+        if (!node) throw new Error(`missing tile ${id}`);
+        return node;
+    }
+
+    function chooseFormat(id: string) {
+        tile(id).click();
+    }
+
+    afterEach(async () => {
+        clearToasts();
+        await useLanguage('en');
+    });
+
+    describe('format tiles', () => {
+        beforeEach(async () => {
+            await mount();
+        });
+
+        it('show one picture tile per format, with its sketch and what it prints as a tooltip', () => {
+            expect(el('print-format-tiles').getAttribute('role')).toBe('radiogroup');
+            expect(el('print-format').hidden).toBe(true);
+            const select = el<HTMLSelectElement>('print-format');
+            expect(tiles().map((t) => t.dataset.value)).toEqual(formatList.map((f) => f.id));
+            for (const [i, node] of tiles().entries()) {
+                const id = node.dataset.value!;
+                expect(node.classList.contains('format-tile'), id).toBe(true);
+                expect(node.querySelector('svg.sketch')?.getAttribute('data-sketch'), id).toBe(id);
+                expect(node.querySelector('svg.sketch')?.getAttribute('aria-hidden'), id).toBe('true');
+                expect(node.textContent, id).toBe(select.options[i].textContent);
+                expect(node.title, id).toBe(en[`print.formatTip.${id}` as keyof typeof en]);
+            }
+            expect(tile('covers').getAttribute('aria-checked')).toBe('true');
+        });
+
+        it('choose the format like the select did, showing its options', () => {
+            chooseFormat('checklist');
+            expect(el<HTMLSelectElement>('print-format').value).toBe('checklist');
+            expect(tile('checklist').getAttribute('aria-checked')).toBe('true');
+            expect(tile('covers').getAttribute('aria-checked')).toBe('false');
+            expect(el('print-header-field').hidden).toBe(false);
+            expect(el('print-crop-field').hidden).toBe(true);
+            chooseFormat('covers');
+            expect(el('print-header-field').hidden).toBe(true);
+            expect(el('print-crop-field').hidden).toBe(false);
+        });
+
+        it('move with the arrow keys, keeping focus on the chosen tile', () => {
+            tile('covers').focus();
+            tile('covers').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true, cancelable: true}));
+            expect(el<HTMLSelectElement>('print-format').value).toBe('cards');
+            expect(document.activeElement).toBe(tile('cards'));
+            expect(el('print-media-field').hidden).toBe(false);
+            tile('cards').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true, cancelable: true}));
+            expect(el<HTMLSelectElement>('print-format').value).toBe('covers');
+        });
+
+        it('describe the formats in the language', async () => {
+            await useLanguage('es');
+            expect(tile('polaroid').title).toBe(es['print.formatTip.polaroid']);
+        });
+    });
+
+    describe('cover size', () => {
+        beforeEach(async () => {
+            await mount();
+        });
+
+        it('is a segmented control showing the height and how many fit on a page', () => {
+            const group = el('print-size-options');
+            expect(group.classList.contains('segmented')).toBe(true);
+            expect(group.getAttribute('aria-labelledby')).toBe('print-size-label');
+            const radio = group.querySelector<HTMLButtonElement>('[role="radio"][data-value="standard"]')!;
+            expect(radio.getAttribute('aria-checked')).toBe('true');
+            expect(radio.querySelector('.radio-label')?.textContent).toBe('Standard');
+            expect(radio.querySelector('.radio-detail')?.textContent).toBe('7 cm · 25/page');
+            expect(radio.hasAttribute('title')).toBe(false);
+        });
+
+        it('is disabled, without a count, for a format without sizes', () => {
+            chooseFormat('cards');
+            const radio = el('print-size-options').querySelector<HTMLButtonElement>('[role="radio"]')!;
+            expect(radio.disabled).toBe(true);
+            expect(radio.querySelector('.radio-detail')?.textContent).toBe('7 cm');
+            chooseFormat('covers');
+            expect(el('print-size-options').querySelector<HTMLButtonElement>('[role="radio"]')!.disabled).toBe(false);
+        });
+    });
+
+    describe('gallery', () => {
+        beforeEach(async () => {
+            await mount();
+            await vi.waitFor(() => expect(el('gallery').children.length).toBe(coverList.length));
+        });
+
+        it('gives each cover a tick sticker and its file name as a tooltip', () => {
+            const card = el('gallery').children[0] as HTMLLIElement;
+            const tick = card.querySelector<HTMLElement>('.card-thumb > .card-tick');
+            expect(tick?.getAttribute('aria-hidden')).toBe('true');
+            expect(tick?.querySelector('svg.icon')).not.toBeNull();
+            expect(card.querySelector('.card-label')?.getAttribute('title')).toBe('a.jpg\n400 × 600 px');
+            expect(card.querySelector('.card-name')?.textContent).toBe('a.jpg');
+            card.querySelector<HTMLInputElement>('.card-check')!.click();
+            expect(card.classList.contains('selected')).toBe(true);
+        });
+
+        it('says how picking works above the covers, in the gallery only', async () => {
+            expect(el('print-hint').hidden).toBe(false);
+            expect(el('print-hint').textContent).toBe('Click a cover to pick it. Hover to see its file name.');
+            el('print-view').querySelector<HTMLButtonElement>('[data-value="preview"]')!.click();
+            expect(el('print-hint').hidden).toBe(true);
+            el('print-view').querySelector<HTMLButtonElement>('[data-value="gallery"]')!.click();
+            expect(el('print-hint').hidden).toBe(false);
+        });
+
+        it('notes the centre crop only for a crop mode', () => {
+            const crop = el<HTMLSelectElement>('print-crop');
+            expect(el('print-crop-note').hidden).toBe(true);
+            crop.value = 'square';
+            crop.dispatchEvent(new Event('change'));
+            expect(el('print-crop-note').hidden).toBe(false);
+            chooseFormat('cards');
+            expect(el('print-crop-note').hidden).toBe(true);
+            chooseFormat('covers');
+            crop.value = 'none';
+            crop.dispatchEvent(new Event('change'));
+            expect(el('print-crop-note').hidden).toBe(true);
+        });
+    });
+
+    describe('empty gallery', () => {
+        it('shows the doodle, what to do and two ways out for a folder without images', async () => {
+            await mount(async () => []);
+            await vi.waitFor(() => expect(el('gallery-empty').hidden).toBe(false));
+            const empty = el('gallery-empty');
+            expect(empty.querySelector('svg.doodle')?.getAttribute('aria-hidden')).toBe('true');
+            expect(el('gallery-empty-title').textContent).toBe('No covers here yet');
+            expect(el('gallery-empty-text').textContent).toBe('Download some first, or choose a folder that already has images.');
+            expect(el('gallery').hidden).toBe(true);
+            expect(el('print-hint').hidden).toBe(true);
+            expect(el('go-download').hidden).toBe(false);
+            el('go-download').click();
+            expect(goToDownload).toHaveBeenCalledTimes(1);
+            vi.mocked(ChooseFolder).mockResolvedValueOnce('');
+            el('empty-browse').click();
+            expect(ChooseFolder).toHaveBeenCalledWith('/covers');
+            await useLanguage('es');
+            expect(el('gallery-empty-title').textContent).toBe(es['print.emptyFolder']);
+            expect(el('gallery-empty-text').textContent).toBe(es['print.emptyFolderText']);
+        });
+
+        it('says there is nothing to show when the folder cannot be listed', async () => {
+            await mount(async () => {
+                throw new Error('denied');
+            });
+            await vi.waitFor(() => expect(el('gallery-empty-title').textContent).toBe('No images to show'));
+            expect(el('gallery-empty').hidden).toBe(false);
+            expect(el('gallery-empty-text').hidden).toBe(true);
+            expect(el('go-download').hidden).toBe(true);
+            expect(el('empty-browse').hidden).toBe(false);
+        });
+    });
+
+    describe('Save PDF', () => {
+        beforeEach(async () => {
+            await mount();
+            await vi.waitFor(() => expect(el('gallery').children.length).toBe(coverList.length));
+            el('select-all').click();
+        });
+
+        it('is the printer button with its tooltip and Ctrl+P shortcut', () => {
+            const button = el('export-pdf');
+            expect(button.classList.contains('primary')).toBe(true);
+            expect(button.textContent).toBe('Save PDF');
+            expect(button.dataset.shortcut).toBe('Ctrl+P');
+            expect(button.dataset.icon).toBe('printer');
+            expect(button.dataset.i18nTitle).toBe('print.savePdfTitle');
+        });
+
+        it('toasts the saved PDF with Open PDF, keeping the status line', async () => {
+            el('export-pdf').click();
+            await vi.waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+            const toast = document.querySelector<HTMLElement>('.toast')!;
+            expect(toast.textContent).toContain('PDF saved');
+            expect(toast.textContent).toContain('covers_A4.pdf: 2 covers on 1 page');
+            expect(el('export-status').textContent).toBe('Saved covers_A4.pdf: 2 covers on 1 page');
+            expect(el('open-pdf').hidden).toBe(false);
+            const open = Array.from(toast.querySelectorAll('button')).find((b) => b.textContent === 'Open PDF');
+            expect(open).toBeTruthy();
+            vi.mocked(OpenFile).mockClear();
+            open!.click();
+            expect(OpenFile).toHaveBeenCalledWith('/out/covers_A4.pdf');
+        });
+
+        it('toasts nothing when the save dialog is cancelled or saving fails', async () => {
+            vi.mocked(ExportPDF).mockResolvedValueOnce('');
+            el('export-pdf').click();
+            await vi.waitFor(() => expect(el<HTMLButtonElement>('export-pdf').disabled).toBe(false));
+            vi.mocked(ExportPDF).mockRejectedValueOnce(new Error('disk full'));
+            el('export-pdf').click();
+            await vi.waitFor(() => expect(ExportPDF).toHaveBeenCalledTimes(2));
+            await vi.waitFor(() => expect(el<HTMLButtonElement>('export-pdf').disabled).toBe(false));
+            expect(document.querySelector('.toast')).toBeNull();
+        });
+    });
+
+    describe('lettering card', () => {
+        beforeEach(async () => {
+            vi.mocked(ExportPDF).mockClear();
+            await mount();
+        });
+
+        it('is hidden for a format without lettering', () => {
+            expect(el('print-group-lettering').classList.contains('lettering-card')).toBe(true);
+            expect(el('print-lettering-specimen').hidden).toBe(true);
+            chooseFormat('polaroid');
+            expect(el('print-lettering-specimen').hidden).toBe(true);
+        });
+
+        it('shows the header in the chosen font, its style and Colour-in', () => {
+            chooseFormat('fullpage');
+            expect(el('print-lettering-specimen').hidden).toBe(false);
+            const sample = el('print-lettering-sample');
+            expect(sample.textContent).toBe('Books of 2026');
+            expect(sample.style.fontFamily).toBe(fontFamily('go'));
+            expect(el('print-lettering-meta').textContent).toBe(`${el('print-lettering-meta').textContent?.split(' · ')[0]} · outlines off`);
+            const header = el<HTMLInputElement>('print-header');
+            header.value = 'My shelf';
+            header.dispatchEvent(new Event('input'));
+            expect(sample.textContent).toBe('My shelf');
+            el('print-font').click();
+            el('print-font-list').querySelector<HTMLElement>('[data-value="bungee-outline"]')!.click();
+            expect(sample.style.fontFamily).toBe(fontFamily('bungee-outline'));
+            // A hollow font always prints outlines.
+            expect(el('print-lettering-meta').textContent).toMatch(/ · outlines on$/);
+            header.value = '';
+            header.dispatchEvent(new Event('input'));
+        });
+
+        it("shows the font's name for review cards, which print no header", () => {
+            chooseFormat('cards');
+            expect(el('print-lettering-specimen').hidden).toBe(false);
+            expect(el('print-lettering-sample').textContent).toBe(el('print-font-name').textContent);
+        });
+
+        it('follows the font picker when it is enabled or disabled another way', async () => {
+            chooseFormat('checklist');
+            const change = el<HTMLButtonElement>('print-change-font');
+            expect(change.disabled).toBe(false);
+            // E.g. the font list loading after the formats.
+            el<HTMLButtonElement>('print-font').disabled = true;
+            await vi.waitFor(() => expect(change.disabled).toBe(true));
+            el<HTMLButtonElement>('print-font').disabled = false;
+            await vi.waitFor(() => expect(change.disabled).toBe(false));
+        });
+
+        it('says whether the outlines print as Colour-in is toggled', () => {
+            chooseFormat('fullpage');
+            const meta = el('print-lettering-meta');
+            const box = el<HTMLInputElement>('print-colour-in');
+            expect(meta.textContent).toMatch(/ · outlines off$/);
+            box.click();
+            expect(box.checked).toBe(true);
+            expect(meta.textContent).toMatch(/ · outlines on$/);
+            box.click();
+            expect(meta.textContent).toMatch(/ · outlines off$/);
+        });
+
+        it('opens the font picker with Change font', () => {
+            chooseFormat('checklist');
+            const change = el<HTMLButtonElement>('print-change-font');
+            expect(change.textContent).toBe('Change font');
+            expect(change.disabled).toBe(false);
+            change.click();
+            expect(el('print-font').getAttribute('aria-expanded')).toBe('true');
+            expect(el('print-font-list').hidden).toBe(false);
+            change.click();
+            expect(el('print-font').getAttribute('aria-expanded')).toBe('true');
+        });
+
+        it('does not open the font picker while it is disabled, even before Change font follows it', () => {
+            chooseFormat('checklist');
+            const change = el<HTMLButtonElement>('print-change-font');
+            // Change font follows the picker a microtask later; click in between.
+            el<HTMLButtonElement>('print-font').disabled = true;
+            expect(change.disabled).toBe(false);
+            change.click();
+            expect(el('print-font').getAttribute('aria-expanded')).not.toBe('true');
+            expect(el('print-font-list').hidden).toBe(true);
         });
     });
 });

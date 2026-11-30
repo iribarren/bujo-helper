@@ -27,11 +27,15 @@ export function HasBuiltInBGGToken():Promise<boolean>;
 
 export function ImportCSV():Promise<string>;
 
+export function ImportCSVPath(arg1:string):Promise<string>;
+
 export function ImportRecipes():Promise<Array<sheet.Recipe>>;
 
 export function LetteringFonts():Promise<Array<main.LetteringFontInfo>>;
 
 export function ListCovers(arg1:string):Promise<Array<main.CoverView>>;
+
+export function MarkTourSeen():Promise<void>;
 
 export function MediaTypes():Promise<Array<main.MediaTypeInfo>>;
 
@@ -58,6 +62,8 @@ export function PrintPages(arg1:Array<string>,arg2:sheet.Options):Promise<main.P
 export function PrintPapers():Promise<Array<main.PrintPaperInfo>>;
 
 export function PrintSizes():Promise<Array<main.PrintSizeInfo>>;
+
+export function RetryItem(arg1:main.RetryRequest):Promise<void>;
 
 export function SavePagesPrefs(arg1:settings.PagesPrefs):Promise<void>;
 

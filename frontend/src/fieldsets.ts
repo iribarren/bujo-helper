@@ -11,6 +11,7 @@ import {label, t, type MessageKey} from './i18n';
 import {renderLettering, type Lettering} from './lettering';
 import {restoreSelect} from './prefs';
 import {initRadioGroup, type RadioGroup} from './radioGroup';
+import {addInfoDot} from './tooltip';
 import {chooseShown, visibleItems, type View} from './view';
 
 // Preset is a Go preset with an ID, an English label and a default flag.
@@ -101,7 +102,9 @@ export function translated<T extends HTMLElement>(node: T, key: MessageKey): T {
     return node;
 }
 
-// titled sets node's tooltip to the message key, like translated.
+// titled sets node's tooltip to the message key, like translated; it shows
+// as the custom tooltip (tooltip.ts). A hint that explains an option also
+// gets an info dot beside the option's caption (addInfoDot).
 export function titled<T extends HTMLElement>(node: T, key: MessageKey): T {
     node.dataset.i18nTitle = key;
     node.title = t(key);
@@ -168,13 +171,16 @@ export function renderSharedFieldsets(config: SharedFieldsetsConfig): SharedFiel
     paperBox.setAttribute('role', 'radiogroup');
     paperBox.setAttribute('aria-labelledby', paperLabel.id);
     paperField.append(paperLabel, paperBox);
+    addInfoDot(paperLabel, config.paperTitle);
     const paper = initRadioGroup(paperBox, config.onPaperChange);
 
     const cutField = el('label', 'field');
     cutField.id = `${prefix}-cut-field`;
     const cut = titled(el('select'), config.cutTitle);
     cut.id = `${prefix}-cut`;
-    cutField.append(translated(el('span'), 'print.cut'), cut);
+    const cutCaption = translated(el('span'), 'print.cut');
+    cutField.append(cutCaption, cut);
+    addInfoDot(cutCaption, config.cutTitle);
     pageGroup.append(paperField, cutField);
 
     let credits: HTMLInputElement | undefined;

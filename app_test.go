@@ -25,6 +25,7 @@ import (
 	"bujo-helper/internal/buildinfo"
 	"bujo-helper/internal/catalog"
 	"bujo-helper/internal/downloader"
+	"bujo-helper/internal/gallery"
 	"bujo-helper/internal/i18n"
 	"bujo-helper/internal/media"
 	"bujo-helper/internal/providers"
@@ -50,9 +51,10 @@ func (f *fakeProvider) Search(ctx context.Context, item media.Item, _ media.Opti
 
 // recorder captures emitted events.
 type recorder struct {
-	mu    sync.Mutex
-	items []ItemEvent
-	done  chan DoneEvent
+	mu      sync.Mutex
+	items   []ItemEvent
+	done    chan DoneEvent
+	retried chan RetryDoneEvent
 }
 
 func (r *recorder) emit(event string, data any) {
@@ -63,6 +65,19 @@ func (r *recorder) emit(event string, data any) {
 		r.mu.Unlock()
 	case EventDone:
 		r.done <- data.(DoneEvent)
+	case EventRetryDone:
+		r.retried <- data.(RetryDoneEvent)
+	}
+}
+
+func (r *recorder) waitRetried(t *testing.T) RetryDoneEvent {
+	t.Helper()
+	select {
+	case d := <-r.retried:
+		return d
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for job:retry-done")
+		return RetryDoneEvent{}
 	}
 }
 
@@ -86,7 +101,7 @@ func testApp(t *testing.T, p media.Provider) (*App, *recorder) {
 		t.Fatal(err)
 	}
 	a := newApp(reg, http.DefaultClient)
-	rec := &recorder{done: make(chan DoneEvent, 1)}
+	rec := &recorder{done: make(chan DoneEvent, 1), retried: make(chan RetryDoneEvent, 1)}
 	a.emit = rec.emit
 	return a, rec
 }
@@ -265,14 +280,177 @@ func TestCancel(t *testing.T) {
 	}
 }
 
+// A retry downloads one item and reports it under the caller's index, then
+// ends with its own event: no job:done, so the batch summary stays.
+func TestRetryItemEmitsTheResultUnderTheCallersIndex(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Write(jpegBody)
+	}))
+	t.Cleanup(srv.Close)
+	var searched []media.Item
+	var mu sync.Mutex
+	a, rec := testApp(t, &fakeProvider{search: func(_ context.Context, item media.Item) ([]media.Candidate, error) {
+		mu.Lock()
+		searched = append(searched, item)
+		mu.Unlock()
+		return []media.Candidate{{Title: item.Title, Creator: item.Creator, ImageURLs: []string{srv.URL + "/cover.jpg"}}}, nil
+	}})
+	dir := filepath.Join(t.TempDir(), "out")
+	if err := a.RetryItem(RetryRequest{MediaType: "books", Title: " Guns, Germs, and Steel ", Creator: "Jared Diamond", OutputDir: dir, Index: 7}); err != nil {
+		t.Fatalf("RetryItem: %v", err)
+	}
+	if done := rec.waitRetried(t); done != (RetryDoneEvent{Index: 7, Status: "ok"}) {
+		t.Errorf("retry done = %+v", done)
+	}
+	select {
+	case d := <-rec.done:
+		t.Errorf("a retry sent job:done %+v", d)
+	default:
+	}
+	rec.mu.Lock()
+	items := append([]ItemEvent(nil), rec.items...)
+	rec.mu.Unlock()
+	if len(items) != 1 {
+		t.Fatalf("got %d item events: %+v", len(items), items)
+	}
+	ev := items[0]
+	if ev.Index != 7 || ev.Status != "ok" || ev.Title != "Guns, Germs, and Steel" || ev.Path != filepath.Join(dir, "Guns, Germs, and Steel - Jared Diamond.jpg") || ev.ThumbURL != gallery.URL(ev.Path) {
+		t.Errorf("item event = %+v", ev)
+	}
+	if _, err := os.Stat(ev.Path); err != nil {
+		t.Errorf("saved file: %v", err)
+	}
+	if want := []media.Item{{Title: "Guns, Germs, and Steel", Creator: "Jared Diamond"}}; !reflect.DeepEqual(searched, want) {
+		t.Errorf("searched %+v, want %+v", searched, want)
+	}
+	// The slot is free again: a batch can start.
+	if _, err := a.Start(StartRequest{MediaType: "books", Text: "Dune", OutputDir: dir}); err != nil {
+		t.Fatalf("Start after a retry: %v", err)
+	}
+	rec.waitDone(t)
+}
+
+// A retry that still finds nothing reports the failure and its code.
+func TestRetryItemReportsAFailure(t *testing.T) {
+	a, rec := testApp(t, &fakeProvider{search: func(context.Context, media.Item) ([]media.Candidate, error) {
+		return nil, fmt.Errorf("%w: nothing", media.ErrNotFound)
+	}})
+	if err := a.RetryItem(RetryRequest{MediaType: "books", Title: "Missing", OutputDir: t.TempDir(), Index: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if done := rec.waitRetried(t); done != (RetryDoneEvent{Index: 2, Status: "failed"}) {
+		t.Errorf("retry done = %+v", done)
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if len(rec.items) != 1 || rec.items[0].Index != 2 || rec.items[0].Code != downloader.CodeNotFound {
+		t.Errorf("item events = %+v", rec.items)
+	}
+}
+
+// One job at a time: a retry is refused while a batch or another retry
+// runs, and a batch while a retry runs, with ErrBusy; Cancel stops a retry.
+func TestRetryItemRefusedWhileBusy(t *testing.T) {
+	p, started := blockingProvider()
+	a, rec := testApp(t, p)
+	dir := t.TempDir()
+	retry := RetryRequest{MediaType: "books", Title: "Dune", OutputDir: dir, Index: 0}
+
+	if _, err := a.Start(StartRequest{MediaType: "books", Text: "Dune", OutputDir: dir}); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	if err := a.RetryItem(retry); !errors.Is(err, ErrBusy) || !strings.Contains(err.Error(), "already running") {
+		t.Errorf("RetryItem during a batch: err = %v, want ErrBusy", err)
+	}
+	a.Cancel()
+	rec.waitDone(t)
+
+	if err := a.RetryItem(retry); err != nil {
+		t.Fatalf("RetryItem: %v", err)
+	}
+	if err := a.RetryItem(retry); !errors.Is(err, ErrBusy) {
+		t.Errorf("second RetryItem: err = %v, want ErrBusy", err)
+	}
+	if _, err := a.Start(StartRequest{MediaType: "books", Text: "Dune", OutputDir: dir}); !errors.Is(err, ErrBusy) {
+		t.Errorf("Start during a retry: err = %v, want ErrBusy", err)
+	}
+	a.Cancel()
+	if done := rec.waitRetried(t); done != (RetryDoneEvent{Index: 0, Status: "cancelled"}) {
+		t.Errorf("cancelled retry done = %+v", done)
+	}
+}
+
+func TestRetryItemRejectsBadRequests(t *testing.T) {
+	a, _ := testApp(t, &fakeProvider{})
+	dir := t.TempDir()
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		req  RetryRequest
+		want string
+	}{
+		{"empty title", RetryRequest{MediaType: "books", Title: "  ", OutputDir: dir}, "no items"},
+		{"unknown media type", RetryRequest{MediaType: "games", Title: "Doom", OutputDir: dir}, "unknown media type"},
+		{"no output folder", RetryRequest{MediaType: "books", Title: "Dune", OutputDir: " "}, "choose"},
+		{"folder under a file", RetryRequest{MediaType: "books", Title: "Dune", OutputDir: filepath.Join(file, "sub")}, "create output folder"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := a.RetryItem(tt.req); err == nil || !strings.Contains(strings.ToLower(err.Error()), tt.want) {
+				t.Errorf("RetryItem err = %v, want %q", err, tt.want)
+			}
+		})
+	}
+	// None of them kept the slot.
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.cancel != nil {
+		t.Error("a refused retry left a job running")
+	}
+}
+
 func TestMediaTypes(t *testing.T) {
 	a, _ := testApp(t, &fakeProvider{})
 	got := a.MediaTypes()
 	want := []MediaTypeInfo{{ID: "books", Label: "Books", CreatorLabel: "Author", DateLabel: "Read on",
 		// The fake provider has no display name, so its Name stands in.
-		Sources: []string{"fake"}}}
+		Sources: []string{"fake"}, Samples: []string{}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("MediaTypes = %+v, want %+v", got, want)
+	}
+	if data, err := json.Marshal(got[0]); err != nil || !strings.Contains(string(data), `"samples":[]`) {
+		t.Errorf("MediaTypeInfo JSON %s (%v), want an empty samples list", data, err)
+	}
+}
+
+// Try an example fills the list with each media type's samples, sent as
+// list lines that parse back to the catalog's sample items.
+func TestMediaTypesSendTheSamplesAsListLines(t *testing.T) {
+	reg := catalog.Default(http.DefaultClient, catalog.Keys{})
+	a := newApp(reg, http.DefaultClient)
+	for _, mt := range a.MediaTypes() {
+		typ, _ := reg.Get(mt.ID)
+		if len(mt.Samples) == 0 || len(mt.Samples) != len(typ.Samples) {
+			t.Errorf("%s: %d samples, want the catalog's %d", mt.ID, len(mt.Samples), len(typ.Samples))
+			continue
+		}
+		if got := batch.ParseLines(strings.Join(mt.Samples, "\n")); !reflect.DeepEqual(got, typ.Samples) {
+			t.Errorf("%s: samples parse back to %+v, want %+v", mt.ID, got, typ.Samples)
+		}
+		for _, line := range mt.Samples {
+			if strings.Contains(line, "\n") {
+				t.Errorf("%s: sample %q spans lines", mt.ID, line)
+			}
+		}
+	}
+	books := a.MediaTypes()[0]
+	if books.ID != "books" || books.Samples[0] != "Dune, Frank Herbert" || !slices.Contains(books.Samples, "Guns, Germs, and Steel, Jared Diamond") {
+		t.Errorf("books samples = %q", books.Samples)
 	}
 }
 
@@ -347,6 +525,36 @@ func TestImportCSVFile(t *testing.T) {
 		if _, err := importCSVFile(path, i18n.EN); err == nil || !strings.HasPrefix(err.Error(), filepath.Base(path)+": ") {
 			t.Errorf("importCSVFile(%s) err = %v, want it prefixed with the file name", filepath.Base(path), err)
 		}
+	}
+}
+
+// A dropped CSV file imports like one chosen with Import CSV; only .csv
+// files (in any case) are read.
+func TestImportCSVPath(t *testing.T) {
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	dir := t.TempDir()
+	for _, name := range []string{"books.csv", "BOOKS.CSV"} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("title,author\nDune,Frank Herbert\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := a.ImportCSVPath(path); err != nil || got != "Dune, Frank Herbert\n" {
+			t.Errorf("ImportCSVPath(%s) = %q, %v", name, got, err)
+		}
+	}
+	text := filepath.Join(dir, "books.txt")
+	if err := os.WriteFile(text, []byte("title,author\nDune,Frank Herbert\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ImportCSVPath(text); !errors.Is(err, ErrNotCSV) || !strings.Contains(err.Error(), "books.txt") {
+		t.Errorf("ImportCSVPath(books.txt) err = %v, want ErrNotCSV naming the file", err)
+	}
+	if _, err := a.ImportCSVPath("  "); !errors.Is(err, ErrNotCSV) {
+		t.Errorf("ImportCSVPath(blank) err = %v, want ErrNotCSV", err)
+	}
+	// A missing or empty .csv fails like Import CSV, naming the file.
+	if _, err := a.ImportCSVPath(filepath.Join(dir, "missing.csv")); err == nil || !strings.HasPrefix(err.Error(), "missing.csv: ") {
+		t.Errorf("ImportCSVPath(missing.csv) err = %v", err)
 	}
 }
 
@@ -1633,6 +1841,58 @@ func TestSaveSettingsKeepsTheRememberedPrefs(t *testing.T) {
 	}
 }
 
+func TestMarkTourSeenRemembersItKeepingEverySetting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings(path)
+	if err := a.SaveSettings(settings.Settings{TMDBAPIKey: "k", Theme: "dark"}); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	if err := a.SavePrintPrefs(settings.PrintPrefs{Format: "book"}); err != nil {
+		t.Fatalf("SavePrintPrefs: %v", err)
+	}
+	if a.GetSettings().TourSeen {
+		t.Fatal("TourSeen = true before the tour was seen")
+	}
+	if err := a.MarkTourSeen(); err != nil {
+		t.Fatalf("MarkTourSeen: %v", err)
+	}
+	want := settings.Settings{TMDBAPIKey: "k", Theme: "dark", Print: settings.PrintPrefs{Format: "book"}, TourSeen: true}
+	if got := a.GetSettings(); !reflect.DeepEqual(got, want) {
+		t.Errorf("GetSettings = %+v, want %+v", got, want)
+	}
+	// The next run reads it.
+	b := newApp(media.NewRegistry(), http.DefaultClient)
+	b.loadSettings(path)
+	if got := b.GetSettings(); !reflect.DeepEqual(got, want) {
+		t.Errorf("next run GetSettings = %+v, want %+v", got, want)
+	}
+}
+
+func TestSaveSettingsKeepsTheTourSeen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings(path)
+	if err := a.MarkTourSeen(); err != nil {
+		t.Fatalf("MarkTourSeen: %v", err)
+	}
+	// The Settings dialog does not send it.
+	if err := a.SaveSettings(settings.Settings{Language: "es"}); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	if !a.GetSettings().TourSeen {
+		t.Error("TourSeen = false after saving the Settings dialog, want it kept")
+	}
+}
+
+func TestMarkTourSeenFailsWithoutASettingsLocation(t *testing.T) {
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings("")
+	if err := a.MarkTourSeen(); err == nil {
+		t.Error("MarkTourSeen with no settings location = nil, want an error")
+	}
+}
+
 func TestSavePrintPrefsMergesAndTrims(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	a := newApp(media.NewRegistry(), http.DefaultClient)
@@ -2422,6 +2682,73 @@ func TestItemEventCodes(t *testing.T) {
 		if ev.Code != want[ev.Title] || ev.Error == "" {
 			t.Errorf("%s: code %q (error %q), want code %q and the English detail", ev.Title, ev.Code, ev.Error, want[ev.Title])
 		}
+	}
+}
+
+// A saved cover's event carries the URL of its thumbnail, which the asset
+// handler then serves (on top of any Print gallery listing); a failed item's
+// carries none.
+func TestOkItemEventsCarryAServedThumbURL(t *testing.T) {
+	cover := writeCover(t, t.TempDir(), "cover.jpg", 30, 45)
+	body, err := os.ReadFile(cover)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/cover.jpg" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	a, rec := testApp(t, &fakeProvider{search: func(_ context.Context, item media.Item) ([]media.Candidate, error) {
+		if item.Title == "Missing" {
+			return nil, fmt.Errorf("%w: nothing", media.ErrNotFound)
+		}
+		return []media.Candidate{{Title: item.Title, ImageURLs: []string{srv.URL + "/cover.jpg"}}}, nil
+	}})
+	// A gallery listing of another folder, which the download must not drop.
+	listed := writeCover(t, t.TempDir(), "listed.jpg", 30, 45)
+	if _, err := a.ListCovers(filepath.Dir(listed)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Start(StartRequest{MediaType: "books", Text: "Dune\nMissing", OutputDir: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	rec.waitDone(t)
+	rec.mu.Lock()
+	items := append([]ItemEvent(nil), rec.items...)
+	rec.mu.Unlock()
+	if len(items) != 2 {
+		t.Fatalf("got %d item events", len(items))
+	}
+	serve := func(url string) int {
+		w := httptest.NewRecorder()
+		a.assetHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
+		return w.Code
+	}
+	for _, ev := range items {
+		switch ev.Status {
+		case "ok":
+			if ev.ThumbURL == "" || ev.ThumbURL != gallery.URL(ev.Path) {
+				t.Errorf("%s: thumbUrl %q, want %q", ev.Title, ev.ThumbURL, gallery.URL(ev.Path))
+			} else if code := serve(ev.ThumbURL); code != http.StatusOK {
+				t.Errorf("%s: thumbnail status %d, want 200", ev.Title, code)
+			}
+		default:
+			if ev.ThumbURL != "" {
+				t.Errorf("%s (%s): thumbUrl %q, want none", ev.Title, ev.Status, ev.ThumbURL)
+			}
+		}
+	}
+	if code := serve(gallery.URL(listed)); code != http.StatusOK {
+		t.Errorf("gallery thumbnail status %d after the download, want 200", code)
+	}
+	data, err := json.Marshal(ItemEvent{ThumbURL: "/thumbs?path=x"})
+	if err != nil || !strings.Contains(string(data), `"thumbUrl":"/thumbs?path=x"`) {
+		t.Errorf("ItemEvent JSON %s (%v), want a thumbUrl field", data, err)
 	}
 }
 

@@ -552,3 +552,45 @@ func TestSaveOmitsTheDefaultThemeAndView(t *testing.T) {
 		}
 	}
 }
+
+func TestSaveThenLoadTheTourSeenFlag(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := Save(path, Settings{TourSeen: true}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"tourSeen": true`) {
+		t.Errorf("file = %s, want \"tourSeen\": true", b)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.TourSeen {
+		t.Error("TourSeen = false after saving true")
+	}
+}
+
+func TestLoadOlderFilesWithoutTheTourSeenFlagAsNotSeen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"tmdbApiKey": "k", "theme": "dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.TourSeen {
+		t.Error("TourSeen = true for a file without it, want false (show the tour once)")
+	}
+	// Not seen is the zero value, left out of the file.
+	if err := Save(path, got); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); strings.Contains(string(b), "tourSeen") {
+		t.Errorf("file = %s, want no tourSeen while the tour was not seen", b)
+	}
+}

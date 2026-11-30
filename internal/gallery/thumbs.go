@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -32,20 +33,29 @@ const (
 // file whose header claims one) is refused before it is decoded.
 const defaultMaxThumbPixels = 50_000_000
 
+// defaultMaxRecent is how many paths AllowPaths keeps: the covers of the
+// latest downloads, enough for a long list without growing for ever.
+const defaultMaxRecent = 500
+
 // URL returns the thumbnail URL of the image at path.
 func URL(path string) string {
 	return ThumbPath + "?path=" + url.QueryEscape(path)
 }
 
 // Thumbs is an http.Handler serving GET /thumbs?path=<path> as a small
-// JPEG. It only serves the paths of the most recent Allow call, so the UI
-// cannot read arbitrary files. Anything else is 404. Thumbnails are cached
-// in memory until the file changes or leaves the allowed list. It is safe
-// for concurrent use.
+// JPEG. It only serves paths explicitly allowed by Allow (the Print gallery's
+// listings) or AllowPaths (the covers just downloaded), so the UI cannot
+// read arbitrary files. Anything else is 404. Thumbnails are cached in
+// memory until the file changes or leaves the allowed paths. It is safe for
+// concurrent use.
 type Thumbs struct {
 	mu      sync.Mutex
 	allowed map[string]bool
-	cache   map[string]thumb
+	// recent holds the paths of AllowPaths, oldest first, at most
+	// maxRecent of them (defaultMaxRecent; tests lower it).
+	recent    []string
+	maxRecent int
+	cache     map[string]thumb
 
 	decodes chan struct{}
 	// maxPixels is the largest image that gets a thumbnail
@@ -63,6 +73,7 @@ type thumb struct {
 func NewThumbs() *Thumbs {
 	return &Thumbs{
 		allowed:   map[string]bool{},
+		maxRecent: defaultMaxRecent,
 		cache:     map[string]thumb{},
 		decodes:   make(chan struct{}, maxDecodes),
 		maxPixels: defaultMaxThumbPixels,
@@ -78,6 +89,32 @@ func (t *Thumbs) Allow(covers []Cover) {
 	defer t.mu.Unlock()
 	for _, c := range covers {
 		t.allowed[c.Path] = true
+	}
+}
+
+// AllowPaths allows the images at paths, like the covers of a download, on
+// top of the gallery's listings. Only the most recent maxRecent such paths
+// stay allowed: allowing one again makes it the newest, and the oldest
+// leave (with their cached thumbnails) once there are more. Empty paths are
+// ignored.
+func (t *Thumbs) AllowPaths(paths ...string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		if i := slices.Index(t.recent, p); i >= 0 {
+			t.recent = slices.Delete(t.recent, i, i+1)
+		}
+		t.recent = append(t.recent, p)
+	}
+	for len(t.recent) > t.maxRecent {
+		old := t.recent[0]
+		t.recent = slices.Delete(t.recent, 0, 1)
+		if !t.allowedLocked(old) {
+			delete(t.cache, old)
+		}
 	}
 }
 
@@ -111,7 +148,12 @@ func (t *Thumbs) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (t *Thumbs) isAllowed(path string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return path != "" && t.allowed[path]
+	return t.allowedLocked(path)
+}
+
+// allowedLocked reports whether path is allowed; t.mu must be held.
+func (t *Thumbs) allowedLocked(path string) bool {
+	return path != "" && (t.allowed[path] || slices.Contains(t.recent, path))
 }
 
 // thumbnail returns the cached thumbnail of path, making it if the file is
@@ -136,8 +178,9 @@ func (t *Thumbs) thumbnail(path string) ([]byte, bool) {
 	}
 
 	t.mu.Lock()
-	// Cache only if the path is still allowed; Allow may have run meanwhile.
-	if t.allowed[path] {
+	// Cache only if the path is still allowed; AllowPaths may have dropped
+	// it meanwhile.
+	if t.allowedLocked(path) {
 		t.cache[path] = thumb{modTime: info.ModTime(), size: info.Size(), data: data}
 	}
 	t.mu.Unlock()

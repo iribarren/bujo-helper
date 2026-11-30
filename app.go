@@ -41,6 +41,11 @@ const (
 	EventItem = "job:item" // one ItemEvent per finished item
 	EventDone = "job:done" // one DoneEvent when the job ends
 
+	// EventRetryDone is sent with a RetryDoneEvent when a RetryItem ends
+	// (after its one EventItem), in place of EventDone, so the batch's
+	// summary stays.
+	EventRetryDone = "job:retry-done"
+
 	// EventRateLimitWait is sent with a RateLimitEvent when a source
 	// rate-limits and the client waits before retrying.
 	EventRateLimitWait = "ratelimit:wait"
@@ -62,6 +67,11 @@ type MediaTypeInfo struct {
 	// Sources are the display names of the type's providers, in the order
 	// they are tried.
 	Sources []string `json:"sources"`
+	// Samples are the type's sample items (those of the sample CSV) as
+	// list lines, "Title, Creator" or a title alone, formatted so they
+	// parse back unchanged (batch.FormatLines): Try an example fills the
+	// list with them. Empty, never null, for a type without samples.
+	Samples []string `json:"samples"`
 }
 
 // defaultCountry is used when the UI sends no country: Spain, so covers of
@@ -99,6 +109,8 @@ type ItemEvent struct {
 	// "no_providers".
 	Error string `json:"error"`
 	Code  string `json:"code"`
+	// ThumbURL is the thumbnail of a saved cover (status "ok"), "" otherwise.
+	ThumbURL string `json:"thumbUrl"`
 }
 
 // DoneEvent is the payload of EventDone. Error is set when the job could
@@ -111,6 +123,37 @@ type DoneEvent struct {
 	// Code is the stable code of Error, like ItemEvent.Code.
 	Code string `json:"code,omitempty"`
 }
+
+// RetryRequest is what the UI sends to search for one item again: the
+// item of a finished job's row and that row's index, which its EventItem
+// carries back.
+type RetryRequest struct {
+	MediaType string `json:"mediaType"`
+	Title     string `json:"title"`
+	Creator   string `json:"creator"`
+	OutputDir string `json:"outputDir"`
+	Country   string `json:"country"`
+	Index     int    `json:"index"`
+}
+
+// RetryDoneEvent is the payload of EventRetryDone. Status is the item's
+// new status, "" when the retry could not run at all (Error says why).
+type RetryDoneEvent struct {
+	Index  int    `json:"index"`
+	Status string `json:"status"`
+	Error  string `json:"error,omitempty"`
+	Code   string `json:"code,omitempty"`
+}
+
+// ErrBusy is what Start and RetryItem fail with (errors.Is) while a job,
+// a batch or a retry, is running: one runs at a time.
+var ErrBusy = errors.New("a download is already running")
+
+// busyError is ErrBusy in the UI language.
+type busyError struct{ msg string }
+
+func (e *busyError) Error() string        { return e.msg }
+func (e *busyError) Is(target error) bool { return target == ErrBusy }
 
 // App is the Go side of the UI. Its exported methods are bound to the
 // frontend by Wails.
@@ -296,14 +339,25 @@ func (a *App) GetSettings() settings.Settings {
 }
 
 // SaveSettings saves s to the settings file and uses it at once. The
-// remembered Print covers and Make pages options are kept: the Settings
-// dialog does not send them. It sends everything else, the theme and the
-// shown parts of the app included.
+// remembered Print covers and Make pages options and whether the quick tour
+// was seen are kept: the Settings dialog does not send them. It sends
+// everything else, the theme and the shown parts of the app included.
 func (a *App) SaveSettings(s settings.Settings) error {
 	a.settingsMu.Lock()
 	defer a.settingsMu.Unlock()
 	s.Print = a.settings.Print
 	s.Pages = a.settings.Pages
+	s.TourSeen = a.settings.TourSeen
+	return a.saveSettingsLocked(s)
+}
+
+// MarkTourSeen remembers that the quick tour was shown, keeping every
+// other setting, so the app does not show it on its own again.
+func (a *App) MarkTourSeen() error {
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	s := a.settings
+	s.TourSeen = true
 	return a.saveSettingsLocked(s)
 }
 
@@ -426,7 +480,17 @@ func (a *App) MediaTypes() []MediaTypeInfo {
 			CreatorLabel: t.CreatorLabel,
 			DateLabel:    t.DateLabel,
 			Sources:      sources(t.Providers),
+			Samples:      sampleLines(t.Samples),
 		})
+	}
+	return out
+}
+
+// sampleLines returns items as list lines, one per item.
+func sampleLines(items []media.Item) []string {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		out = append(out, strings.TrimSuffix(batch.FormatLines([]media.Item{it}), "\n"))
 	}
 	return out
 }
@@ -462,6 +526,22 @@ func (a *App) ImportCSV() (string, error) {
 	})
 	if err != nil || path == "" {
 		return "", err
+	}
+	return importCSVFile(path, a.language())
+}
+
+// ErrNotCSV is what ImportCSVPath fails with (errors.Is) for a file that is
+// not a .csv file. Its message is English only: the UI checks the name
+// first and shows its own (translated) message.
+var ErrNotCSV = errors.New("not a .csv file")
+
+// ImportCSVPath returns the items of the CSV file at path, a file dropped
+// on the list, as "Title, Creator" lines, like ImportCSV. Only a .csv
+// file (any case) is read.
+func (a *App) ImportCSVPath(path string) (string, error) {
+	path = strings.TrimSpace(path)
+	if !strings.EqualFold(filepath.Ext(path), ".csv") {
+		return "", fmt.Errorf("%s: %w", filepath.Base(path), ErrNotCSV)
 	}
 	return importCSVFile(path, a.language())
 }
@@ -669,23 +749,9 @@ func (a *App) Start(req StartRequest) ([]ItemView, error) {
 		country = defaultCountry
 	}
 
-	// Take the running slot before touching the disk, so a Start refused
-	// for a running job creates no folder; give it back if the folder
-	// cannot be made.
-	a.mu.Lock()
-	if a.cancel != nil {
-		a.mu.Unlock()
-		return nil, errors.New(a.t("err.downloadRunning"))
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.cancel = cancel
-	a.mu.Unlock()
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		a.mu.Lock()
-		a.cancel = nil
-		a.mu.Unlock()
-		cancel()
-		return nil, fmt.Errorf("%s: %w", a.t("err.createOutputFolder"), err)
+	ctx, err := a.begin(outDir)
+	if err != nil {
+		return nil, err
 	}
 
 	views := make([]ItemView, len(items))
@@ -701,19 +767,61 @@ func (a *App) Start(req StartRequest) ([]ItemView, error) {
 	return views, nil
 }
 
+// begin takes the running slot for a job into outDir and makes the
+// folder. The slot is taken before touching the disk, so a job refused
+// for a running one (ErrBusy) creates no folder, and given back if the
+// folder cannot be made.
+func (a *App) begin(outDir string) (context.Context, error) {
+	a.mu.Lock()
+	if a.cancel != nil {
+		a.mu.Unlock()
+		return nil, &busyError{msg: a.t("err.downloadRunning")}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.cancel = cancel
+	a.mu.Unlock()
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		a.end()
+		return nil, fmt.Errorf("%s: %w", a.t("err.createOutputFolder"), err)
+	}
+	return ctx, nil
+}
+
+// end gives back the running slot.
+func (a *App) end() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.cancel != nil {
+		a.cancel()
+		a.cancel = nil
+	}
+}
+
+// itemEvent is the EventItem of a downloader result. A saved cover's
+// thumbnail is served from then on (the gallery's allowed paths stay).
+func (a *App) itemEvent(r downloader.ItemResult) ItemEvent {
+	thumbURL := ""
+	if r.Status == downloader.StatusOK && r.Path != "" {
+		a.thumbs.AllowPaths(r.Path)
+		thumbURL = gallery.URL(r.Path)
+	}
+	return ItemEvent{
+		Index:    r.Index,
+		Title:    r.Item.Title,
+		Creator:  r.Item.Creator,
+		Status:   r.Status,
+		Path:     r.Path,
+		Source:   r.Source,
+		Matched:  r.Matched,
+		Error:    r.Error,
+		Code:     downloader.Code(r.Err),
+		ThumbURL: thumbURL,
+	}
+}
+
 func (a *App) run(ctx context.Context, req downloader.Request) {
 	sum, err := a.downloader.Run(ctx, req, func(r downloader.ItemResult) {
-		a.send(EventItem, ItemEvent{
-			Index:   r.Index,
-			Title:   r.Item.Title,
-			Creator: r.Item.Creator,
-			Status:  r.Status,
-			Path:    r.Path,
-			Source:  r.Source,
-			Matched: r.Matched,
-			Error:   r.Error,
-			Code:    downloader.Code(r.Err),
-		})
+		a.send(EventItem, a.itemEvent(r))
 	})
 	done := DoneEvent{OK: sum.OK, Failed: sum.Failed, Cancelled: sum.Cancelled}
 	if err != nil {
@@ -722,11 +830,56 @@ func (a *App) run(ctx context.Context, req downloader.Request) {
 
 	// Clear the running state before announcing the end, so the UI can
 	// start the next job as soon as it sees EventDone.
-	a.mu.Lock()
-	a.cancel()
-	a.cancel = nil
-	a.mu.Unlock()
+	a.end()
 	a.send(EventDone, done)
+}
+
+// RetryItem searches every source again for one item of a finished job in
+// the background, as a job of its own: it fails with ErrBusy while a batch
+// or another retry runs, and Cancel stops it. Its result arrives as one
+// EventItem with req.Index, then EventRetryDone (no EventDone).
+func (a *App) RetryItem(req RetryRequest) error {
+	item := media.Item{Title: strings.TrimSpace(req.Title), Creator: strings.TrimSpace(req.Creator)}
+	if item.Title == "" {
+		return errors.New(a.t("err.noItems"))
+	}
+	if _, ok := a.registry.Get(req.MediaType); !ok {
+		return errors.New(a.t("err.unknownMediaType", req.MediaType))
+	}
+	outDir := strings.TrimSpace(req.OutputDir)
+	if outDir == "" {
+		return errors.New(a.t("err.chooseOutputFolder"))
+	}
+	country := strings.ToLower(strings.TrimSpace(req.Country))
+	if country == "" {
+		country = defaultCountry
+	}
+	ctx, err := a.begin(outDir)
+	if err != nil {
+		return err
+	}
+	go a.retry(ctx, req.Index, downloader.Request{
+		MediaType: req.MediaType,
+		Items:     []media.Item{item},
+		OutputDir: outDir,
+		Options:   media.Options{Country: country},
+	})
+	return nil
+}
+
+func (a *App) retry(ctx context.Context, index int, req downloader.Request) {
+	done := RetryDoneEvent{Index: index}
+	// Run returns once its one result was reported, so done.Status is set.
+	_, err := a.downloader.Run(ctx, req, func(r downloader.ItemResult) {
+		r.Index = index
+		done.Status = r.Status
+		a.send(EventItem, a.itemEvent(r))
+	})
+	if err != nil {
+		done.Error, done.Code = err.Error(), downloader.Code(err)
+	}
+	a.end()
+	a.send(EventRetryDone, done)
 }
 
 // Cancel stops the running job, if any. Unfinished items are reported as

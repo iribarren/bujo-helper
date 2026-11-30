@@ -68,6 +68,7 @@ export namespace main {
 	    creatorLabel: string;
 	    dateLabel: string;
 	    sources: string[];
+	    samples: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new MediaTypeInfo(source);
@@ -80,6 +81,7 @@ export namespace main {
 	        this.creatorLabel = source["creatorLabel"];
 	        this.dateLabel = source["dateLabel"];
 	        this.sources = source["sources"];
+	        this.samples = source["samples"];
 	    }
 	}
 	export class PageKindInfo {
@@ -248,6 +250,28 @@ export namespace main {
 	        this.default = source["default"];
 	    }
 	}
+	export class RetryRequest {
+	    mediaType: string;
+	    title: string;
+	    creator: string;
+	    outputDir: string;
+	    country: string;
+	    index: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RetryRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mediaType = source["mediaType"];
+	        this.title = source["title"];
+	        this.creator = source["creator"];
+	        this.outputDir = source["outputDir"];
+	        this.country = source["country"];
+	        this.index = source["index"];
+	    }
+	}
 	export class StartRequest {
 	    mediaType: string;
 	    text: string;
@@ -405,6 +429,7 @@ export namespace settings {
 	    pages: PagesPrefs;
 	    theme?: string;
 	    view: ViewPrefs;
+	    tourSeen?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -422,6 +447,7 @@ export namespace settings {
 	        this.pages = this.convertValues(source["pages"], PagesPrefs);
 	        this.theme = source["theme"];
 	        this.view = this.convertValues(source["view"], ViewPrefs);
+	        this.tourSeen = source["tourSeen"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

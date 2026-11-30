@@ -4,17 +4,20 @@
 // and Colour-in), see how many pages it makes,
 // and export it to a PDF (see internal/sheet.BuildPage). A live preview
 // (preview.ts) draws the PDF PreviewPage renders for the current options,
-// the same one Export PDF saves.
+// the same one Save PDF saves. Save PDF toasts the saved file with Open
+// PDF.
 
 import {ExportPage, OpenFile, PageKinds, PreviewPage, PrintCutModes, PrintPapers, SavePagesPrefs} from '../wailsjs/go/main/App';
 import {main, settings, sheet} from '../wailsjs/go/models';
 import {renderSharedFieldsets, syncFieldsets} from './fieldsets';
-import {label, onLangChange, t, tn} from './i18n';
+import {has, label, onLangChange, t, tn} from './i18n';
+import {icon, isIconName} from './icons';
 import {letteringFonts} from './lettering';
 import {pageForms, type PageForm} from './pageForms';
 import {prefsSaver} from './prefs';
 import {initPreview} from './preview';
 import {initRadioGroup} from './radioGroup';
+import {showToast} from './toast';
 import {chooseShown, visibleItems, type View} from './view';
 
 export interface PagesDeps {
@@ -55,6 +58,23 @@ function baseName(path: string): string {
     return path.split(/[\\/]/).pop() || path;
 }
 
+// kindTip describes a page kind, in its tooltip and under its title:
+// "pages.kindTip.<kind ID>", or none for a kind without one.
+function kindTip(id: string): string | undefined {
+    const key = `pages.kindTip.${id}`;
+    return has(key) ? t(key) : undefined;
+}
+
+// kindIcon is the icon tile of a page kind's radio, or none for a kind
+// without an icon.
+function kindIcon(id: string): Element | undefined {
+    if (!isIconName(id)) return undefined;
+    const tile = document.createElement('span');
+    tile.className = 'kind-icon';
+    tile.append(icon(id, 18));
+    return tile;
+}
+
 // parseDefaults reads a kind's default options, a JSON object; malformed
 // JSON reads as no options.
 export function parseDefaults(json: string): Record<string, unknown> {
@@ -69,6 +89,7 @@ export function parseDefaults(json: string): Record<string, unknown> {
 export function initPages(deps: PagesDeps): PagesTab {
     const ui = {
         kindTitle: byId<HTMLHeadingElement>('pages-kind-title'),
+        kindDesc: byId<HTMLParagraphElement>('pages-kind-desc'),
         forms: byId<HTMLDivElement>('pages-form'),
         options: byId<HTMLElement>('pages-options'),
         count: byId<HTMLSpanElement>('pages-count'),
@@ -113,6 +134,8 @@ export function initPages(deps: PagesDeps): PagesTab {
         onPaperChange: changed,
         onLetteringChange: changed,
     });
+    // Lettering reads as a dashed paper card, as in Print covers.
+    shared.letteringGroup.classList.add('lettering-card');
 
     // The page kinds, papers and cut modes from Go, every one the view may
     // show; empty until they load.
@@ -190,7 +213,7 @@ export function initPages(deps: PagesDeps): PagesTab {
     // shapes the preview like the paper and previews the options.
     function update() {
         const kind = currentKind();
-        ui.kindTitle.textContent = kind ? label('pageKind', kind.id, kind.label) : '';
+        showKindHead(kind);
         const shown = kind ? formOf(kind).box : undefined;
         for (const {box} of forms.values()) box.hidden = box !== shown;
         shared.cutField.hidden = !(kind?.usesCut ?? false);
@@ -238,6 +261,14 @@ export function initPages(deps: PagesDeps): PagesTab {
             renderExportStatus();
             ui.status.title = saved;
             ui.openPdf.hidden = false;
+            const {file, pages} = lastExport;
+            showToast({
+                message: t('toast.pdfSaved'),
+                detail: pages === undefined ? file : t('toast.pageDetail', {file, pages: tn('print.pages', pages)}),
+                tone: 'ok',
+                // This PDF, even once another one is saved.
+                actions: [{label: t('print.openPdf'), run: () => openPdfAt(saved)}],
+            });
         } catch (err) {
             ui.status.textContent = '';
             ui.status.title = '';
@@ -258,12 +289,22 @@ export function initPages(deps: PagesDeps): PagesTab {
             : t('pages.saved', {file, pages: tn('print.pages', pages)});
     }
 
-    async function openPdf() {
+    async function openPdfAt(path: string) {
         try {
-            await OpenFile(lastPdf);
+            await OpenFile(path);
         } catch (err) {
             deps.showError(errorText(err));
         }
+    }
+
+    // showKindHead shows the kind's name and description over its form, in
+    // the current language; the description line hides for a kind without
+    // one.
+    function showKindHead(kind: main.PageKindInfo | undefined) {
+        ui.kindTitle.textContent = kind ? label('pageKind', kind.id, kind.label) : '';
+        const tip = kind ? kindTip(kind.id) : undefined;
+        ui.kindDesc.textContent = tip ?? '';
+        ui.kindDesc.hidden = tip === undefined;
     }
 
     // showKinds shows the page kinds the view shows, named in the current
@@ -271,7 +312,13 @@ export function initPages(deps: PagesDeps): PagesTab {
     // shown default.
     function showKinds(wanted: ReadonlyArray<string | undefined>) {
         kindGroup.replaceOptions(visibleItems(view, 'pageKind', kinds)
-            .map((k) => ({value: k.id, label: label('pageKind', k.id, k.label)})));
+            .map((k) => ({
+                value: k.id,
+                label: label('pageKind', k.id, k.label),
+                // The description, or no tooltip that would repeat the label.
+                title: kindTip(k.id) ?? '',
+                icon: kindIcon(k.id),
+            })));
         kindGroup.value = chooseShown(view, 'pageKind', kinds, wanted);
     }
 
@@ -291,8 +338,7 @@ export function initPages(deps: PagesDeps): PagesTab {
     function relabel() {
         showKinds([kindGroup.value]);
         shared.relabel();
-        const kind = currentKind();
-        ui.kindTitle.textContent = kind ? label('pageKind', kind.id, kind.label) : '';
+        showKindHead(currentKind());
         preview.relabel();
         if (exporting) ui.status.textContent = t('print.exporting');
         else renderExportStatus();
@@ -342,7 +388,7 @@ export function initPages(deps: PagesDeps): PagesTab {
     shared.text.addEventListener('input', update);
     shared.text.addEventListener('change', saver.save);
     ui.exportPdf.addEventListener('click', exportPage);
-    ui.openPdf.addEventListener('click', openPdf);
+    ui.openPdf.addEventListener('click', () => openPdfAt(lastPdf));
     onLangChange(relabel);
     update();
     load();
