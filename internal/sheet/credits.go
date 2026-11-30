@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -91,20 +92,23 @@ type creditFontsSection struct {
 	Fonts []Font
 }
 
-// creditFonts are the bundled lettering fonts the sheet of o prints, for
-// its credits page: the chosen font when it is not the Go font and the
-// format draws text in it (a full page or checklist with a header; review
-// cards always print titles). Otherwise none.
+// creditFonts are the bundled fonts the sheet of o prints, for its
+// credits page: the chosen lettering font when it is not the Go font and
+// the format draws text in it (a full page or checklist with a header;
+// review cards always print titles), then Patrick Hand when a Cozy sheet
+// writes its snip hint in it (see cozySnips), unless it is the lettering
+// font. Otherwise none.
 func (o Options) creditFonts() []Font {
+	var fonts []Font
 	f, err := FormatByID(o.Format)
 	l := o.lettering()
-	if err != nil || !f.UsesLettering || !l.bundled() {
-		return nil
+	if err == nil && f.UsesLettering && l.bundled() && !(f.UsesHeader && o.header() == "") {
+		fonts = append(fonts, l.font)
 	}
-	if f.UsesHeader && o.header() == "" {
-		return nil
+	if o.cozySnips() && !slices.ContainsFunc(fonts, func(f Font) bool { return f.ID == cozyHandFont }) {
+		fonts = append(fonts, LetteringFont(cozyHandFont))
 	}
-	return []Font{l.font}
+	return fonts
 }
 
 // creditFontsSection is the fonts section of the credits pages of o.

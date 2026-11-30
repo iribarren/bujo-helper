@@ -204,16 +204,17 @@ func printCroppedImages(paths []string, windows []Box, bleed bool) ([]printed, e
 	return images, nil
 }
 
-// buildCrops draws a cover sheet of photos cropped to crop's shape, one
-// piece per grid cell and m.Frames photos per piece, in order; the last
-// piece may be partial. Pieces the photo fills are prepared for cutting as
-// cut says, like the covers of a cover sheet; framed pieces get the grey
-// cut border around the frame.
-func buildCrops(grid Grid, paths []string, crop CropMode, cut CutMode) (*pdfDoc, error) {
+// buildCrops draws on pdf a cover sheet of photos cropped to crop's shape,
+// one piece per grid cell and m.Frames photos per piece, in order; the
+// last piece may be partial. Pieces the photo fills are prepared for
+// cutting as cut says, like the covers of a cover sheet; framed pieces get
+// the grey cut border around the frame (in Cozy, a dashed rounded one, and
+// a snip hint on each page).
+func buildCrops(pdf *pdfDoc, grid Grid, paths []string, crop CropMode, cut CutMode) error {
 	pieces := (len(paths) + crop.Frames - 1) / crop.Frames
 	cells, err := grid.Cells(pieces)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var parts [][]cropParts // by page
 	var windows []Box       // by photo
@@ -232,29 +233,42 @@ func buildCrops(grid Grid, paths []string, crop CropMode, cut CutMode) (*pdfDoc,
 	bleed := crop.UsesCut && cut.ID == bleedCut
 	images, err := printCroppedImages(paths, windows, bleed)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if crop.UsesCut {
-		return drawCovers(grid.Page, paths, pages, images, cut)
+		return drawCovers(pdf, paths, pages, images, cut)
 	}
 
-	pdf := newPDF(grid.Page)
 	imgOpts := fpdf.ImageOptions{ImageType: "JPG"}
 	i := 0
 	for _, page := range parts {
 		pdf.AddPage()
+		if pdf.cozy() {
+			if err := cozySnip(pdf, grid.Page, cozySnipText); err != nil {
+				return err
+			}
+		}
 		for _, p := range page {
-			pdf.Rect(p.Frame.X, p.Frame.Y, p.Frame.W, p.Frame.H, "D")
+			if pdf.cozy() {
+				cozyFrame(pdf, p.Frame, framedCropCornerR)
+			} else {
+				pdf.Rect(p.Frame.X, p.Frame.Y, p.Frame.W, p.Frame.H, "D")
+			}
 			for _, w := range p.Windows {
 				name := fmt.Sprintf("cover-%d", i)
 				pdf.RegisterImageOptionsReader(name, imgOpts, bytes.NewReader(images[i].jpeg))
 				pdf.ImageOptions(name, w.X, w.Y, w.W, w.H, false, imgOpts, 0, "")
 				if err := pdf.Error(); err != nil {
-					return nil, fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
+					return fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
 				}
 				i++
 			}
 		}
 	}
-	return pdf, nil
+	return nil
 }
+
+// framedCropCornerR is the corner radius of the Cozy cut frame of an
+// instant print or photo strip, mm: no more than their narrowest border
+// (stripBorder), so the corners stay clear of the photos.
+const framedCropCornerR = stripBorder

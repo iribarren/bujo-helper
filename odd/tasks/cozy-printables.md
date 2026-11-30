@@ -47,7 +47,7 @@ The printables look too formal and square next to the cozy app redesign. Some us
 ## Tasks
 - [x] T1 Plumbing: `Settings.PrintStyle` + `Trimmed`; `sheet.Options.Style` / `PageSettings.Style` → `pdfDoc`; app injection in `withLabels` and `withPageLabels`; a Classic byte-identical test over all Formats and PageKinds, and a Cozy-reaches-pdfDoc test. Route: delegated writer (writer trigger: settings, sheet and app files).
 - [x] T2 Ornament kit in `internal/sheet/cozy.go`: palette, dashed rounded frame, washi strip, doodles, pill, dotted line, scissors hint, with colour-in variants; stream-level unit tests. Route: delegated writer.
-- [ ] T3 Cozy Print formats: stubs, review cards, polaroids, covers/crops, spines, full page, checklist. Route: delegated writer.
+- [x] T3 Cozy Print formats: stubs, review cards, polaroids, covers/crops, spines, full page, checklist. Route: delegated writer.
 - [ ] T4 Cozy Make pages part 1: shared page frame and title hooks (`buildPage`, `drawPageTitle`), then calendar, habits, moon, dot grid, conversions. Route: delegated writer.
 - [ ] T5 Cozy Make pages part 2: quotes, recipes, plants (`drawCutLines` frames), visited map. Route: delegated writer.
 - [ ] T6 Frontend + docs: the Settings radio group, i18n, preview cache keys, regenerated bindings, tests; README section. Route: delegated writer.
@@ -62,7 +62,7 @@ The printables look too formal and square next to the cozy app redesign. Some us
   - Note for T3: the Print format builders call `newPDF` themselves, so `build` sets `pdf.style` after they return. T3 must set the style before drawing, either by passing it to each builder or by having `build` make the document. `buildPage` already sets it before `draw`.
   - Note: `TestClassicStyleIsByteIdentical` compares within the branch, against the zero Style. It cannot catch a Classic change that also changes the zero-Style output. The T7 check should compare Classic renders with `main`.
 
-- T2 done in commit `feat(sheet): add cozy ornament drawing kit`. Route: delegated writer (one new code file plus its tests). Files: `internal/sheet/cozy.go` (new, +475) and `internal/sheet/cozy_test.go` (new, +446). Nothing calls the kit yet, so Classic output is unchanged.
+- T2 done in commit `bbd6adf` `feat(sheet): add cozy ornament drawing kit`. Route: delegated writer (one new code file plus its tests). Files: `internal/sheet/cozy.go` (new, +475) and `internal/sheet/cozy_test.go` (new, +446). Nothing calls the kit yet, so Classic output is unchanged.
   - RED: `go test -tags webkit2_41 ./internal/sheet/ -run Cozy` failed to compile (undefined `rgb`, `cozyDoodle`, `cozyTone`, `cozySparkle`, `toneButter`, and the other helpers).
   - GREEN: `go test -tags webkit2_41 ./internal/sheet/` passes (2652 tests, `TestClassicStyleIsByteIdentical` included). `go vet -tags webkit2_41 ./...` is clean and `gofmt -l .` is empty. The tests check that every ornament, in both variants, draws inside its box. They also check that it leaves no `q` open and leaves the caller's colours and width with no dash, butt caps and mitre joins. Other checks: colour-in fills white only, each tone fills in its colours, the frame dash is set and then reset, the write line uses round zero-length dashes, and the snip sits centred in the bottom margin with Patrick Hand embedded.
   - Visual check: a scratch A4 with every doodle in all four tones, the washi tape, the pills, the write lines, the frame and the snip, in colour and in colour-in. Rendered with `pdftoppm -r 120`. Every shape is recognisable: zigzag tape ends, colour-in hatching, a dashed rounded frame.
@@ -78,5 +78,35 @@ The printables look too formal and square next to the cozy app redesign. Some us
     - Tones are `toneRose`, `toneButter`, `toneSage` and `toneLavender`. `cozyTones[t]` gives `Tape`, `TapeLight`, `Fill`, `Stroke` and `Label`. The palette vars are `ink`, `muted`, `rose`, `roseSoft`, `butter`, `butterDeep`, `sage`, `sageDeep`, `lavender`, `lavSoft`, `plum`, `cutLine`, `ruleLine` and `hatchLine`, plus `roundedRect(pdf, b, r, style)`.
   - Open for T3+: the snip adds Patrick Hand to Cozy PDFs. Check whether the font credits list (`credits.go`, `fonts.Fonts`) must then name it.
 
+- Review of T1+T2 (range `d63b26c..bbd6adf`): RDD assess medium, 1229 lines, consent granted; reliability lens approved; acknowledged, authority burned. Advisories: R3-style-set-after-format-draw (WARNING) fixed in T3 step 0; R3-snip-font-side-effects handled in T3; R3-printstyle-dropped-by-existing-settings-save goes to T6; R3-classic-identity-test-vacuous goes to T7 (compare with the base).
+
+- T3 done in commit `feat(sheet): draw print formats in the cozy style`. Route: delegated writer (writer trigger: about ten sheet files). Code +730/−178 in 12 files, plus the new `cozyformats_test.go` (+511).
+  - Step 0: `build` now makes the document with `newPDF`, sets `pdf.style`, and passes the document to every format builder (`buildCards`, `buildSpines`, `buildStubs`, `buildFullPage`, `buildChecklist`, `buildPolaroids`, `buildCrops`, `buildCovers`, `drawCovers`). The builders now return only an error. `TestStyleReachesTheDoc` now checks that every Cozy format draws the cozy dash (`[4.25 2.83] 0.00 d`) and that no Classic format does, as well as `cozy()`.
+  - Drawing: each format has a `drawCozyX` next to its classic drawer, chosen once per item at the call site. The classic and cozy drawers share the content drawer (`drawCardContent`, `drawStubContent`, `drawPolaroidContent`). Two small helpers restyle the shared parts: `writeLines` draws dotted lines in Cozy and `ratingStars` draws rose stars. Ornament placement is in pure functions (`cozyCardOrnaments`, `cozyStubOrnaments`, `cozyPolaroidOrnaments`, `cozyHeaderOrnaments`) so tests can check it against the layout boxes.
+    - Stubs: a dashed notched outline with 3.2 mm rounded corners (`stubOutline(pdf, s, r)`, which draws the classic path when r is 0), a butter stub end clipped to the outline, a dotted cut-colour perforation, tape across the poster's top-left corner, and a sparkle above and a heart below "ADMIT ONE" when both fit.
+    - Cards: `cozyFrame`, tape centred on the cover's top edge (clamped to the cover area), and a flower at the right end of the star row. The design's top-right corner is under the title.
+    - Polaroids: a dashed frame (r = min(2.6, border)), tape tilted −6°/+5° at the top centre, a heart right of the caption's last line (left out when it does not fit), and a sparkle in the right border beside the band.
+    - Covers in Border mode, square and wallet crops, and spines: a dashed square cut line (`cozyCutRect`). Bleed and None are unchanged.
+    - Instax and strips: `cozyFrame` with r = 3 mm.
+    - Full page and checklist: a page frame 5 mm in from the edges (inside the 8 mm margins), and tape plus a sparkle beside the header when the band has room. Checklists also get rounded sage checkboxes and dotted rules. These two formats have no snip, because the page frame takes the bottom margin.
+    - Every other format draws the snip once per page. `pdfDoc.SetFont` now records the font, and `cozySnip` restores it and the text colour.
+  - Credits: `Options.cozySnips()` (in style.go) tells whether a sheet draws the snip. `creditFonts` then adds Patrick Hand, once, after the lettering font. Classic credits are unchanged.
+  - RED: `TestCozyRestylesEveryFormat` (15 cases: cozy equalled classic), `TestCozyCreditsNamePatrickHand` (not embedded or listed) and the rewritten `TestStyleReachesTheDoc` (no cozy dash in any format) failed. That is 19 failing subtests before any drawing code.
+  - GREEN: `go test -tags webkit2_41 ./...` passes (3943 tests). `go vet` is clean and `gofmt -l .` is empty. New tests cover:
+    - layout kept: images and text positions per page, for A4, Letter and A5, over 2 pages;
+    - every point on the page;
+    - Colour-in fills only white;
+    - Patrick Hand credits and `CreditPages` consistency;
+    - placement tests for cards, stubs, polaroids and headers against the text boxes;
+    - the page frame and snip clear of every cell on every paper;
+    - the snip restores the font.
+  - Extra Classic check: scratch dumps of the Classic page streams (credits included) give the same hashes at `bbd6adf` and in T3. The dumps cover every format × A4/Letter/A5 × cut and crop modes × Colour-in, 168 combinations.
+  - Visual check: Cozy A4 samples (covers, cards, cards Colour-in, spines, stubs, full page, full page Colour-in, checklist, polaroids, instax, strip3, square) at `pdftoppm -r 80` show no overlaps. A 300 dpi zoom of a stub shows the rounded corners and notches.
+  - Deviations:
+    - The snip text is an English constant (`cozySnipText`, "snip along the dashes"), because `Labels` lives in layout.go, outside T3's surface. T6 should add `Labels.Snip` and its i18n.
+    - Full page and checklist have no snip (see above).
+    - The card flower sits by the stars, not in the design's top-right corner.
+  - Finding (pre-existing, not fixed): fpdf v0.9.0 `SetCatalogSort` sorts images by width only. Images of equal width come out in map order, so the PDF bytes are not deterministic when two images share a width (for example square crops). Page streams are stable. The new tests compare page streams where this matters.
+
 ## Next step
-T3.
+T4.

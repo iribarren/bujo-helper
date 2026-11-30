@@ -453,17 +453,22 @@ func cozyScissors(pdf *pdfDoc, cx, cy, size float64, _ cozyTone, _ bool) {
 	pdf.DrawPath("D")
 }
 
+// cozySnipText is the snip hint at the foot of a Cozy print sheet.
+const cozySnipText = "snip along the dashes"
+
 // cozySnip draws the snip hint centred in page's bottom margin: scissors
-// and text in muted Patrick Hand. It registers the font, and leaves it
-// selected (fpdf cannot report the font to restore), so callers set their
-// font before drawing text, as every draw does; the text colour is
-// restored.
+// and text in muted Patrick Hand. It registers the font, and puts back the
+// font and text colour selected before, so text drawn after it is
+// unaffected.
 func cozySnip(pdf *pdfDoc, page Page, text string) error {
 	if err := addLetteringFont(pdf, LetteringFont(cozyHandFont)); err != nil {
 		return err
 	}
 	tr, tg, tb := pdf.GetTextColor()
 	defer pdf.SetTextColor(tr, tg, tb)
+	if f := pdf.font; f.family != "" {
+		defer pdf.SetFont(f.family, f.style, f.size)
+	}
 	pdf.SetFont(cozyHandFont, "", cozySnipPt)
 	textW := pdf.GetStringWidth(text)
 	left := (page.Width - cozySnipIcon - cozySnipGap - textW) / 2
@@ -471,5 +476,66 @@ func cozySnip(pdf *pdfDoc, page Page, text string) error {
 	cozyScissors(pdf, left+cozySnipIcon/2, mid, cozySnipIcon, toneRose, false)
 	pdf.SetTextColor(muted.R, muted.G, muted.B)
 	pdf.Text(left+cozySnipIcon+cozySnipGap, baseline(mid-lineHeight(cozySnipPt)/2, cozySnipPt), text)
-	return nil
+	return pdf.Error()
 }
+
+// cozyCutRect strokes the cut line around b with square corners, dashed
+// like the cut frame, for pieces an image fills to the edge.
+func cozyCutRect(pdf *pdfDoc, b Box) {
+	defer saveGState(pdf).restore(pdf)
+	setDraw(pdf, cutLine)
+	pdf.SetLineWidth(cozyFrameWidth)
+	pdf.SetDashPattern([]float64{cozyDash, cozyDashSpace}, 0)
+	pdf.Rect(b.X, b.Y, b.W, b.H, "D")
+}
+
+// cozyStarWidth is the outline width of Cozy rating stars.
+const cozyStarWidth = 0.3
+
+// cozyRatingStars outlines empty rating stars, as starPoints shapes them
+// in boxes, in rose with round joins.
+func cozyRatingStars(pdf *pdfDoc, boxes []Box) {
+	defer saveGState(pdf).restore(pdf)
+	setDraw(pdf, rose)
+	pdf.SetLineWidth(cozyStarWidth)
+	pdf.SetLineJoinStyle("round")
+	for _, b := range boxes {
+		pdf.Polygon(starPoints(b), "D")
+	}
+}
+
+// cozySpot is where a doodle goes: a Size mm square centred on (X, Y).
+type cozySpot struct{ X, Y, Size float64 }
+
+// box is the square of s.
+func (s cozySpot) box() Box {
+	return Box{X: s.X - s.Size/2, Y: s.Y - s.Size/2, W: s.Size, H: s.Size}
+}
+
+// draw draws doodle d on s in tone.
+func (s cozySpot) draw(pdf *pdfDoc, d cozyDoodle, tone cozyTone, colourIn bool) {
+	d(pdf, s.X, s.Y, s.Size, tone, colourIn)
+}
+
+// cozyTape is a strip of washi tape W × H centred on (X, Y), turned Deg
+// degrees clockwise.
+type cozyTape struct{ X, Y, W, H, Deg float64 }
+
+// bounds is the upright box around t.
+func (t cozyTape) bounds() Box {
+	sin, cos := math.Sincos(t.Deg * math.Pi / 180)
+	hw := math.Abs(cos)*t.W/2 + math.Abs(sin)*t.H/2
+	hh := math.Abs(sin)*t.W/2 + math.Abs(cos)*t.H/2
+	return Box{X: t.X - hw, Y: t.Y - hh, W: 2 * hw, H: 2 * hh}
+}
+
+// draw draws t in tone.
+func (t cozyTape) draw(pdf *pdfDoc, tone cozyTone, colourIn bool) {
+	cozyWashi(pdf, t.X, t.Y, t.W, t.H, t.Deg, tone, colourIn)
+}
+
+// cozyTapeTones are the tones washi tape takes in turn along a sheet.
+var cozyTapeTones = [...]cozyTone{toneRose, toneButter, toneSage, toneLavender}
+
+// cozyTapeTone is the tone of the i-th tape of a sheet.
+func cozyTapeTone(i int) cozyTone { return cozyTapeTones[i%len(cozyTapeTones)] }

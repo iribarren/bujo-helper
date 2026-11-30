@@ -2,6 +2,7 @@ package sheet
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -59,17 +60,25 @@ func TestClassicStyleIsByteIdentical(t *testing.T) {
 	}
 }
 
-// The style reaches the document every format and page kind draws on.
+// The style reaches the document every format and page kind draws on,
+// before it is drawn: a Cozy print format draws the cozy dashed cut line,
+// a Classic one never does.
 func TestStyleReachesTheDoc(t *testing.T) {
 	paths := creditFixtures(t)
 	for _, f := range Formats {
 		for _, style := range []string{StyleClassic, StyleCozy} {
-			pdf, err := build(paths, Options{Format: f.ID, Style: style})
+			opts := Options{Format: f.ID, Header: "Places of 2026", Style: style}
+			pdf, err := build(paths, opts)
 			if err != nil {
 				t.Fatalf("%s: %v", f.ID, err)
 			}
-			if got, want := pdf.cozy(), style == StyleCozy; got != want {
-				t.Errorf("format %s, style %q: cozy() = %v, want %v", f.ID, style, got, want)
+			cozy := style == StyleCozy
+			if got := pdf.cozy(); got != cozy {
+				t.Errorf("format %s, style %q: cozy() = %v, want %v", f.ID, style, got, cozy)
+			}
+			drawn := strings.Contains(pageStreams(render(t, paths, opts)), cozyDashOp)
+			if drawn != cozy {
+				t.Errorf("format %s, style %q: draws the cozy cut line = %v, want %v", f.ID, style, drawn, cozy)
 			}
 		}
 	}
