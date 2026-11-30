@@ -26,6 +26,7 @@ import {initRadioGroup} from './radioGroup';
 import {initBGGLogo, initSettings, type SettingsDialog} from './settings';
 import {initTabs} from './tabs';
 import {applyTheme} from './theme';
+import {bindSaveShortcut} from './shortcuts';
 import {showToast} from './toast';
 import {addInfoDots, initTooltips} from './tooltip';
 import {chooseShown, hiddenSections, visibleItems, type View} from './view';
@@ -1009,6 +1010,9 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     cancelDownload();
 });
+
+// Ctrl/Cmd+P saves the PDF on Print covers (see shortcuts.ts).
+bindSaveShortcut({tab: 'print', button: byId<HTMLButtonElement>('export-pdf'), currentTab: () => appRoot.dataset.tab ?? 'download'});
 
 // Ctrl+Enter starts a download; it does nothing outside the Download tab or
 // while the Settings dialog is shown. This capture listener runs before the

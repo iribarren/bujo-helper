@@ -1271,6 +1271,31 @@ describe('print covers', () => {
         el('tab-download').click();
     });
 
+    function ctrlP(): KeyboardEvent {
+        const key = new KeyboardEvent('keydown', {key: 'p', ctrlKey: true, bubbles: true, cancelable: true});
+        document.body.dispatchEvent(key);
+        return key;
+    }
+
+    it('save the PDF with Ctrl+P on Print covers only', () => {
+        const button = el<HTMLButtonElement>('export-pdf');
+        const click = vi.fn();
+        button.addEventListener('click', click);
+        try {
+            vi.mocked(ListCovers).mockResolvedValueOnce([]);
+            el('tab-print').click();
+            button.disabled = false;
+            expect(ctrlP().defaultPrevented).toBe(true);
+            expect(click).toHaveBeenCalledTimes(1);
+            el('tab-download').click();
+            expect(ctrlP().defaultPrevented).toBe(false);
+            expect(click).toHaveBeenCalledTimes(1);
+        } finally {
+            button.removeEventListener('click', click);
+            button.disabled = true;
+        }
+    });
+
     it('go to Download from the empty gallery', async () => {
         vi.mocked(ListCovers).mockResolvedValueOnce([]);
         el('tab-print').click();
