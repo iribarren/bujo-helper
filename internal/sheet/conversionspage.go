@@ -238,8 +238,15 @@ type conversionHeading struct {
 type conversionsSheet struct {
 	Headings []conversionHeading
 	Tables   []Box
-	Fills    []Box
+	Fills    []conversionsFill
 	Grid     gridSheet
+}
+
+// conversionsFill is the light fill of a table's header row: Table is the
+// table's index in Tables and Box the row.
+type conversionsFill struct {
+	Table int
+	Box   Box
 }
 
 // sheet lays out the four tables two by two in the space below the title
@@ -306,7 +313,7 @@ func (o ConversionsOptions) sheet(page Page, l lettering, lm, tm measureFunc, la
 		s.Tables = append(s.Tables, table)
 		s.Grid.Boxes = append(s.Grid.Boxes, table)
 		if len(t.Header) > 0 && !l.colourIn {
-			s.Fills = append(s.Fills, Box{X: x, Y: table.Y, W: colW, H: rowH})
+			s.Fills = append(s.Fills, conversionsFill{Table: i, Box: Box{X: x, Y: table.Y, W: colW, H: rowH}})
 		}
 		for r, row := range rows {
 			rowY := table.Y + float64(r)*rowH
@@ -363,8 +370,8 @@ func (o ConversionsOptions) draw(pdf *pdfDoc, page Page, title string, l letteri
 	}
 	drawPageTitle(pdf, page, title, l)
 	pdf.SetFillColor(conversionsFillGrey, conversionsFillGrey, conversionsFillGrey)
-	for _, b := range s.Fills {
-		pdf.Rect(b.X, b.Y, b.W, b.H, "F")
+	for _, f := range s.Fills {
+		pdf.Rect(f.Box.X, f.Box.Y, f.Box.W, f.Box.H, "F")
 	}
 	drawGridSheet(pdf, s.Grid)
 	pdf.SetTextColor(titleGrey, titleGrey, titleGrey)
@@ -397,11 +404,7 @@ func drawCozyConversions(pdf *pdfDoc, page Page, title string, l lettering, s co
 		return err
 	}
 	for _, f := range s.Fills {
-		for i, t := range s.Tables {
-			if t.X == f.X && t.Y == f.Y {
-				cozyTopFill(pdf, f, conversionsCardR, conversionsTones[i%len(conversionsTones)].colours().Label)
-			}
-		}
+		cozyTopFill(pdf, f.Box, conversionsCardR, conversionsTones[f.Table%len(conversionsTones)].colours().Label)
 	}
 	for _, t := range s.Tables {
 		cozyCell(pdf, t, conversionsCardR, cellLine, nil, false)

@@ -1,6 +1,7 @@
 package sheet
 
 import (
+	"bytes"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -404,6 +405,65 @@ func TestCozyMoonHighlightsHoldTheirCell(t *testing.T) {
 						t.Errorf("%s %s: highlight %v does not hold %v", paper.ID, layout, h, b)
 					}
 				}
+			}
+		}
+	}
+}
+
+// filledRects returns the fill colour of every rectangle stream fills
+// (re then f), in order, leaving out white ones (the snip hint's band).
+func filledRects(stream string) []string {
+	var out []string
+	fill := ""
+	ops := streamOps(stream)
+	for i, o := range ops {
+		switch {
+		case o.Op == "rg" || o.Op == "g":
+			fill = strings.Join(o.Args, " ") + " " + o.Op
+		case o.Op == "re" && i+1 < len(ops) && ops[i+1].Op == "f" && fill != "1.000 g" && fill != rgbOp(white, "rg"):
+			out = append(out, fill)
+		}
+	}
+	return out
+}
+
+// Every Cozy kitchen conversions table with a header row gets its header
+// tinted in the table's tone, on every paper, the header tied to its table
+// by the layout rather than by its box: a header box that does not start
+// exactly at its table's corner is still tinted.
+func TestCozyConversionsTintEveryHeader(t *testing.T) {
+	for _, paper := range Papers {
+		for _, shift := range []float64{0, 0.01} {
+			pdf := newPDF(paper.Page)
+			pdf.SetCompression(false)
+			pdf.style = StyleCozy
+			if err := addRegularTextFont(pdf); err != nil {
+				t.Fatal(err)
+			}
+			l := newLettering(DefaultLetteringFont, false)
+			if err := l.add(pdf); err != nil {
+				t.Fatal(err)
+			}
+			s := ConversionsOptions{}.sheet(paper.Page, l, l.measure(pdf), pdfMeasure(pdf), PageLabels{}.resolved())
+			if len(s.Fills) != 2 {
+				t.Fatalf("%s: %d header rows, want 2", paper.ID, len(s.Fills))
+			}
+			var want []string
+			for i := range s.Fills {
+				s.Fills[i].Box.X += shift
+				s.Fills[i].Box.Y += shift
+				want = append(want, rgbOp(conversionsTones[s.Fills[i].Table%len(conversionsTones)].colours().Label, "rg"))
+			}
+			pdf.AddPage()
+			if err := drawCozyConversions(pdf, paper.Page, "", l, s); err != nil {
+				t.Fatal(err)
+			}
+			var out bytes.Buffer
+			if err := pdf.Output(&out); err != nil {
+				t.Fatal(err)
+			}
+			if got := filledRects(pageStreams(out.Bytes())); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s shifted %v: header fills %v, want %v", paper.ID, shift, got, want)
 			}
 		}
 	}
