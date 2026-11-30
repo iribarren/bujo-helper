@@ -51,7 +51,7 @@ Bullet journallers like cutesy stationery aesthetics; the current UI is a neutra
 - [x] T5 Print covers look: format tiles with sketches, size segmented with cm · per page, cover cards with tick stickers + tilt, lettering card, Ctrl+P, export toast. Route: delegated writer.
 - [x] T6 Make pages look: kinds rail with glyphs + descriptions, kind heading, taped preview paper, Ctrl+P, toast. Route: delegated writer.
 - [x] T7 Settings dialog look + quick tour. Route: delegated writer.
-- [ ] T8 Docs (README, ROADMAP), full checks, `wails build`. Route: inline state checks + delegated verification.
+- [x] T8 Docs (README, ROADMAP), full checks, `wails build`. Route: delegated writer (README + ROADMAP + test follow-up; checks run by the writer).
 
 ## Progress
 - Feature doc created; branch `feat/cozy-redesign` from `89f53c5`.
@@ -124,6 +124,31 @@ Bullet journallers like cutesy stationery aesthetics; the current UI is a neutra
   - T3 `cb2d121..e504f76` (medium, 13 files, 1204 lines; spot check 680/680). Advisory R3-001 (thumbs: no test for a path in both the gallery set and the download FIFO being evicted from the FIFO) → follow-up in T5.
   - T4 `e504f76..1058e00` (medium, 19 files, 2242 lines; spot check 736/736). Advisories → follow-up in T5: R3-retry-context-overwritten-by-failed-start (main.ts:675 sets jobMediaType/jobCountry/jobFolder and clears lastDone before Start; a rejected Start leaves earlier rows retrying with the wrong context) and R3-cancelled-retry-loses-retry (a Try again stopped with Esc turns a failed row into a permanent Stopped row with no Try again and moves it from failed to cancelled).
   - Next reviewed boundary: `1058e00`.
+  - T5 `4e25193..f13102f`: approved and acknowledged. Advisories (R3-lettering-change-disabled-snapshot, R3-lettering-meta-colourin-untested) fixed in T7 `074b787`.
+  - T6 `f13102f..80a8133`: approved and acknowledged. Advisory R3-toast-unknown-pages-branch fixed in T8 `9fdd089`.
+  - T7 `80a8133..074b787`: pending (parent).
+
+- T8 done (delegated writer), three commits before this one.
+  1. Follow-up `9fdd089` (`test(pages): toast only the file name when the page count is unknown`). R3-toast-unknown-pages-branch (pages.ts `exportPage`, `pages === undefined` branch): pages.test › Make pages look › toasts only the file name when saved before the preview counts the pages (a pending PreviewPage for the new paper; toast detail exactly `dotgrid_A4.pdf`, status `Saved dotgrid_A4.pdf`), › …after the preview failed (rejected PreviewPage; detail `dotgrid_B5.pdf`, no export error). Not RED: passing guards on the first run (no bug, pages.ts unchanged). Mutation-checked: always formatting `toast.pageDetail` with `pages ?? 0` fails both.
+  2. README `bca5674` (`docs(readme): …`). Features list (washi & ink look with the bundled fonts and light/night themes, tooltips and `?` dots, quick tour, shortcuts, Stop/Esc, Try again, thumbnails and stickers, done toast with Open folder, Try an example + Sample CSV file + CSV drop, Save PDF/Ctrl+P, a Make pages bullet); CSV format (Sample CSV file link under the list, drop); Using the app rewritten on the new labels (three steps, Change…, Edition country, Download N covers, Your haul, Stop, Try again, done toast); new sections Quick tour and Keyboard shortcuts; Print covers (tab name, folder icon buttons, empty states, format tiles, cover size "5 cm · 25/page", tick, Clear, Pick covers | Preview, Save PDF + Ctrl+P + toast); Make pages (Pick a page rail with icons and descriptions, Save PDF + Ctrl+P + toast, true-size note; every "Export PDF…" → "Save PDF"); Settings (notebook tabs, eye Show key buttons, theme swatches, section/item icons, tour after the first-run Settings); project layout (tooltip/toast/tour/shortcuts/icons modules); third-party table row for Fredoka, Nunito, Caveat (`@fontsource/*` 5.3.0, SIL OFL 1.1; licences read from the packages). Every label checked against `en.ts`/`index.html`.
+     - Tour auto-show as documented (from main.ts `showTourOnce`, app.go `FirstRun`/`MarkTourSeen`, settings.go `TourSeen`): it opens on its own while `tourSeen` is not true in settings.json: on the first run when the first-run Settings dialog closes, and once at the first start after updating from a version without the flag (older files load false); not after every update. Ending it (finish, Skip tour, Esc) saves `tourSeen: true`; a failed save shows it again next start; unreadable settings show nothing. Keys: Esc ends, ←/→ move, Tab cycles the buttons.
+  3. ROADMAP `b417e34` (`docs(roadmap): …`): new Part 5, item 42 `[x]` Cozy "washi & ink" redesign (merge hash to be added at merge) with scope, acceptance, done list with commit hashes, and remaining limitations.
+  - Checks:
+    - `cd frontend && npm test`: tsc ok, 25 files / 845 tests passed (843 + 2).
+    - `go test -tags webkit2_41 ./...`: 3772 passed in 21 packages.
+    - `git diff 89f53c5 --stat -- internal/sheet`: empty (PDF code untouched).
+    - `wails build -tags webkit2_41`: built `build/bin/bujo-helper` (17.4 MB); binding modes reset to 644, `git diff --summary` empty, tree clean (build output ignored).
+  - Authored lines: ~37 test, ~107 README, ~34 ROADMAP.
+
+## Remaining limitations
+- Go's `ErrNotCSV` ("not a .csv file") is English only; the UI checks the extension first with a translated message.
+- Print covers' pager is still the 28 px `.pager-button` (Make pages: 44 px icon buttons).
+- At 1280 × 900 the Print covers and Make pages options columns scroll (Lettering below the fold); the Download input column scrolls with the sticky Download button.
+- First run: Settings opens first, the tour follows when it closes.
+- Kinds rail tooltips show above the row, not to the right as in the canvas.
+- `--accent` #C25E63 is decorative only (white on it 4.1:1); primary buttons use #B04E55.
+- Engines that send no pointer events to disabled controls show no tooltip there.
+- Year field (monthYearField.ts) has its title tooltip but no info dot; `download.browse` key unused but kept.
 
 ## Next step
-T8 (docs: README, ROADMAP; full checks; `wails build`). Reviews pending: T5 `1058e00..f13102f`, T6 `f13102f..80a8133`, T7 `80a8133..` the T7 follow-ups commit.
+User GUI check of `build/bin/bujo-helper`, then local `--no-ff` merge to main (user decision). Add the merge hash to ROADMAP item 42 at merge. T7 review (`80a8133..074b787`) run by the parent: pending.
