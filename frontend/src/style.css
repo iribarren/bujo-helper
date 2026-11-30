@@ -1726,6 +1726,95 @@ input[readonly] {
     color: var(--failed);
 }
 
+/* --- quick tour --- */
+
+/* The tour's dialog covers the window and lets the page show through:
+   the spotlight's huge shadow dims everything but the lit element, and the
+   card sits beside it (tour.ts places both). */
+.tour {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    overflow: hidden;
+}
+
+.tour::backdrop {
+    background: transparent;
+}
+
+.tour-spotlight {
+    position: fixed;
+    border-radius: 18px;
+    box-shadow: 0 0 0 3px var(--accent-line), 0 0 0 200vmax var(--tour-dim);
+    pointer-events: none;
+    transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+
+.tour-card {
+    position: fixed;
+    width: min(360px, calc(100vw - 32px));
+    padding: 26px 22px 18px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: var(--shadow-dialog);
+    transition: left 0.25s ease, top 0.25s ease;
+}
+
+.tour-card > .washi {
+    position: absolute;
+    top: -12px;
+    left: 28px;
+}
+
+/* "Step 2 of 7": a handwritten aside. */
+.tour-step {
+    margin: 0;
+    font: 700 20px/1.1 var(--font-hand);
+    color: var(--plum);
+}
+
+.tour-title {
+    margin: 4px 0 6px;
+    font-size: 21px;
+    line-height: 1.25;
+}
+
+.tour-text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+}
+
+.tour-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.tour-actions .ghost {
+    padding: 0 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tour-spotlight,
+    .tour-card {
+        transition: none;
+    }
+}
+
 /* --- error banner --- */
 
 .banner {
@@ -2386,6 +2475,12 @@ textarea {
     margin-top: -12px;
     padding: 12px 0 6px;
     background: var(--surface);
+}
+
+/* Scrolling a step or a field into view (the quick tour, Tab) keeps it
+   clear of the sticky actions. */
+#panel-download .download-input {
+    scroll-padding-bottom: 100px;
 }
 
 /* The steps fade out under it. */

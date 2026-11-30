@@ -1841,6 +1841,58 @@ func TestSaveSettingsKeepsTheRememberedPrefs(t *testing.T) {
 	}
 }
 
+func TestMarkTourSeenRemembersItKeepingEverySetting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings(path)
+	if err := a.SaveSettings(settings.Settings{TMDBAPIKey: "k", Theme: "dark"}); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	if err := a.SavePrintPrefs(settings.PrintPrefs{Format: "book"}); err != nil {
+		t.Fatalf("SavePrintPrefs: %v", err)
+	}
+	if a.GetSettings().TourSeen {
+		t.Fatal("TourSeen = true before the tour was seen")
+	}
+	if err := a.MarkTourSeen(); err != nil {
+		t.Fatalf("MarkTourSeen: %v", err)
+	}
+	want := settings.Settings{TMDBAPIKey: "k", Theme: "dark", Print: settings.PrintPrefs{Format: "book"}, TourSeen: true}
+	if got := a.GetSettings(); !reflect.DeepEqual(got, want) {
+		t.Errorf("GetSettings = %+v, want %+v", got, want)
+	}
+	// The next run reads it.
+	b := newApp(media.NewRegistry(), http.DefaultClient)
+	b.loadSettings(path)
+	if got := b.GetSettings(); !reflect.DeepEqual(got, want) {
+		t.Errorf("next run GetSettings = %+v, want %+v", got, want)
+	}
+}
+
+func TestSaveSettingsKeepsTheTourSeen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings(path)
+	if err := a.MarkTourSeen(); err != nil {
+		t.Fatalf("MarkTourSeen: %v", err)
+	}
+	// The Settings dialog does not send it.
+	if err := a.SaveSettings(settings.Settings{Language: "es"}); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	if !a.GetSettings().TourSeen {
+		t.Error("TourSeen = false after saving the Settings dialog, want it kept")
+	}
+}
+
+func TestMarkTourSeenFailsWithoutASettingsLocation(t *testing.T) {
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings("")
+	if err := a.MarkTourSeen(); err == nil {
+		t.Error("MarkTourSeen with no settings location = nil, want an error")
+	}
+}
+
 func TestSavePrintPrefsMergesAndTrims(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	a := newApp(media.NewRegistry(), http.DefaultClient)

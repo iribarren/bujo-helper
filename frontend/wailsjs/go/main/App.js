@@ -62,6 +62,10 @@ export function ListCovers(arg1) {
   return window['go']['main']['App']['ListCovers'](arg1);
 }
 
+export function MarkTourSeen() {
+  return window['go']['main']['App']['MarkTourSeen']();
+}
+
 export function MediaTypes() {
   return window['go']['main']['App']['MediaTypes']();
 }

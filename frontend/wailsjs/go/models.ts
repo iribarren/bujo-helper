@@ -429,6 +429,7 @@ export namespace settings {
 	    pages: PagesPrefs;
 	    theme?: string;
 	    view: ViewPrefs;
+	    tourSeen?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -446,6 +447,7 @@ export namespace settings {
 	        this.pages = this.convertValues(source["pages"], PagesPrefs);
 	        this.theme = source["theme"];
 	        this.view = this.convertValues(source["view"], ViewPrefs);
+	        this.tourSeen = source["tourSeen"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

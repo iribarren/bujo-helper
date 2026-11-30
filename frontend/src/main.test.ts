@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
-import {Cancel, ChooseFolder, ExportPage, FirstRun, GetSettings, ImportCSVPath, ListCovers, OpenFolder, RetryItem, Start} from '../wailsjs/go/main/App';
+import {Cancel, ChooseFolder, ExportPDF, ExportPage, FirstRun, GetSettings, ImportCSVPath, ListCovers, MarkTourSeen, OpenFolder, RetryItem, Start} from '../wailsjs/go/main/App';
 import {main} from '../wailsjs/go/models';
 import {BrowserOpenURL, EventsOn, OnFileDrop} from '../wailsjs/runtime/runtime';
 import {has} from './i18n';
@@ -20,8 +20,9 @@ import {clearToasts, showToast} from './toast';
 // calls it, the answer is pending, as if Go had not replied yet.
 // startView is the view GetSettings answers at startup; the last tests start
 // the app again with Download hidden, and on the first run (firstRun is what
-// FirstRun answers).
-const {mediaTypes, builtInBGGToken, startView, firstRun} = vi.hoisted(() => {
+// FirstRun answers). tourSeen is whether the quick tour was seen (the tests
+// start the app with it seen, so it does not open on its own).
+const {mediaTypes, builtInBGGToken, startView, firstRun, tourSeen} = vi.hoisted(() => {
     let settle: (has: boolean) => void = () => undefined;
     const answer = new Promise<boolean>((resolve) => {
         settle = resolve;
@@ -30,6 +31,7 @@ const {mediaTypes, builtInBGGToken, startView, firstRun} = vi.hoisted(() => {
         builtInBGGToken: {answer, settle: (has: boolean) => settle(has)},
         startView: {value: undefined as unknown},
         firstRun: {value: false},
+        tourSeen: {value: true},
         mediaTypes: [
         {id: 'books', label: 'Books', creatorLabel: 'Author', sources: ['Apple Books', 'Open Library', 'Amazon'],
             samples: ['Dune, Frank Herbert', 'Guns, Germs, and Steel, Jared Diamond', 'The Hobbit, J.R.R. Tolkien']},
@@ -63,6 +65,7 @@ vi.mock('../wailsjs/go/main/App', async (importOriginal) => {
     // Startup reads the language, the theme and the remembered tab options.
     stubs.GetSettings = vi.fn(async () => ({
         language: 'en', theme: 'dark', print: {header: 'Saved header'}, pages: {title: 'Saved title'}, view: startView.value,
+        tourSeen: tourSeen.value,
     }));
     stubs.DefaultOutputDir = vi.fn(async () => '/covers');
     stubs.HasBuiltInBGGToken = vi.fn(() => builtInBGGToken.answer);
@@ -248,8 +251,8 @@ describe('header', () => {
         await useLanguage('en');
     });
 
-    it('keeps the quick tour button hidden until the tour exists', () => {
-        expect(el('tour-open').hidden).toBe(true);
+    it('shows the quick tour button', () => {
+        expect(el('tour-open').hidden).toBe(false);
     });
 
     it('translates the button names and the subtitle', async () => {
@@ -1235,6 +1238,74 @@ describe('try an example', () => {
     });
 });
 
+describe('quick tour', () => {
+    afterEach(async () => {
+        if (el<HTMLDialogElement>('tour').open) el('tour-skip').click();
+        el('tab-download').click();
+        if (!el('cancel').hidden) {
+            handler('job:done')({ok: 0, failed: 0, cancelled: 1});
+            await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+        }
+        clearToasts();
+        el<HTMLTextAreaElement>('items').value = '';
+    });
+
+    function press(key: string, init: KeyboardEventInit = {}) {
+        const event = new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, ...init});
+        (document.activeElement ?? document.body).dispatchEvent(event);
+        return event;
+    }
+
+    it('opens from the header button on the Download tab, and was seen already', () => {
+        el('tab-print').click();
+        el('tour-open').click();
+        expect(el<HTMLDialogElement>('tour').open).toBe(true);
+        expect(el('app').dataset.tab).toBe('download');
+        expect(el('tour-step').textContent).toBe('Step 1 of 7');
+        el('tour-skip').click();
+        expect(document.activeElement).toBe(el('tour-open'));
+        // Seen at startup: nothing to remember.
+        expect(MarkTourSeen).not.toHaveBeenCalled();
+    });
+
+    it('keeps Ctrl+Enter from starting a download while it is open', () => {
+        el<HTMLInputElement>('output-dir').value = '/covers';
+        el<HTMLTextAreaElement>('items').value = 'Dune, Frank Herbert';
+        el('tour-open').click();
+        press('Enter', {ctrlKey: true});
+        expect(Start).not.toHaveBeenCalled();
+    });
+
+    it('takes Esc to end itself, leaving a running download alone', async () => {
+        el<HTMLInputElement>('output-dir').value = '/covers';
+        el<HTMLTextAreaElement>('items').value = 'Dune, Frank Herbert';
+        vi.mocked(Start).mockResolvedValueOnce([new main.ItemView({index: 0, title: 'Dune', creator: 'Frank Herbert'})]);
+        el('start').click();
+        await vi.waitFor(() => expect(el('cancel').hidden).toBe(false));
+        vi.mocked(Cancel).mockClear();
+        el('tour-open').click();
+        press('Escape');
+        expect(el<HTMLDialogElement>('tour').open).toBe(false);
+        expect(Cancel).not.toHaveBeenCalled();
+    });
+
+    it('keeps Ctrl+P from saving a PDF while it is open', () => {
+        el('tour-open').click();
+        // Even with Print covers showing under it and Save PDF enabled.
+        el('tab-print').click();
+        const save = el<HTMLButtonElement>('export-pdf');
+        const wasDisabled = save.disabled;
+        save.disabled = false;
+        const click = vi.fn((e: Event) => e.stopImmediatePropagation());
+        save.addEventListener('click', click, {capture: true});
+        expect(press('p', {ctrlKey: true}).defaultPrevented).toBe(true);
+        expect(click).not.toHaveBeenCalled();
+        save.removeEventListener('click', click, {capture: true});
+        save.disabled = wasDisabled;
+        expect(ExportPDF).not.toHaveBeenCalled();
+    });
+});
+
 describe('stop', () => {
     afterEach(async () => {
         clearToasts();
@@ -1776,6 +1847,66 @@ describe('startup on the first run', () => {
         // Startup got to its end: the item list has the focus.
         expect(document.activeElement).toBe(el('items'));
         warn.mockRestore();
+    });
+});
+
+// Last: these start the app again with the quick tour never seen.
+describe('quick tour on startup', () => {
+    let app: typeof import('../wailsjs/go/main/App');
+
+    async function startAgain(first: boolean) {
+        vi.resetModules();
+        startView.value = undefined;
+        tourSeen.value = false;
+        app = await import('../wailsjs/go/main/App');
+        vi.mocked(app.FirstRun).mockImplementation(async () => first);
+        vi.mocked(app.MarkTourSeen).mockClear();
+        const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+        document.body.innerHTML = html.slice(html.indexOf('<body>') + '<body>'.length, html.indexOf('</body>'));
+        await import('./main');
+        await vi.waitFor(() => expect(app.FirstRun).toHaveBeenCalledTimes(1));
+    }
+
+    afterEach(() => {
+        tourSeen.value = true;
+        vi.mocked(app.FirstRun).mockImplementation(async () => false);
+    });
+
+    it('shows the tour once and remembers it when it ends', async () => {
+        await startAgain(false);
+        await vi.waitFor(() => expect(el<HTMLDialogElement>('tour').open).toBe(true));
+        expect(el('tour-step').textContent).toBe('Step 1 of 7');
+        expect(document.activeElement).toBe(el('tour-next'));
+        expect(app.MarkTourSeen).not.toHaveBeenCalled();
+        el('tour-skip').click();
+        expect(app.MarkTourSeen).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(el('tour-open'));
+        // Taken again from its button, it is not saved again.
+        el('tour-open').click();
+        el('tour-skip').click();
+        expect(app.MarkTourSeen).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs a failure to remember it, without showing an error', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        await startAgain(false);
+        vi.mocked(app.MarkTourSeen).mockRejectedValueOnce(new Error('disk full'));
+        await vi.waitFor(() => expect(el<HTMLDialogElement>('tour').open).toBe(true));
+        el('tour-skip').click();
+        await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('disk full')));
+        expect(el('banner').hidden).toBe(true);
+        warn.mockRestore();
+    });
+
+    it('on the first run, shows the tour once Settings closes', async () => {
+        await startAgain(true);
+        await vi.waitFor(() => expect(el<HTMLDialogElement>('settings-dialog').open).toBe(true));
+        expect(el<HTMLDialogElement>('tour').open).toBe(false);
+        el('settings-close').click();
+        el('settings-dialog').dispatchEvent(new Event('close'));
+        await vi.waitFor(() => expect(el<HTMLDialogElement>('tour').open).toBe(true));
+        el('tour-skip').click();
+        expect(app.MarkTourSeen).toHaveBeenCalledTimes(1);
     });
 });
 

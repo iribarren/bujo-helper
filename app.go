@@ -339,14 +339,25 @@ func (a *App) GetSettings() settings.Settings {
 }
 
 // SaveSettings saves s to the settings file and uses it at once. The
-// remembered Print covers and Make pages options are kept: the Settings
-// dialog does not send them. It sends everything else, the theme and the
-// shown parts of the app included.
+// remembered Print covers and Make pages options and whether the quick tour
+// was seen are kept: the Settings dialog does not send them. It sends
+// everything else, the theme and the shown parts of the app included.
 func (a *App) SaveSettings(s settings.Settings) error {
 	a.settingsMu.Lock()
 	defer a.settingsMu.Unlock()
 	s.Print = a.settings.Print
 	s.Pages = a.settings.Pages
+	s.TourSeen = a.settings.TourSeen
+	return a.saveSettingsLocked(s)
+}
+
+// MarkTourSeen remembers that the quick tour was shown, keeping every
+// other setting, so the app does not show it on its own again.
+func (a *App) MarkTourSeen() error {
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	s := a.settings
+	s.TourSeen = true
 	return a.saveSettingsLocked(s)
 }
 

@@ -448,6 +448,28 @@ export const es: Messages = {
     'crop.strip4': 'Tira de fotos (4 fotos)',
     'crop.wallet': 'Cartera',
 
+    // Visita rápida (tour.ts).
+    'tour.label': 'Visita rápida',
+    'tour.step': 'Paso {n} de {total}',
+    'tour.next': 'Siguiente',
+    'tour.back': 'Atrás',
+    'tour.skip': 'Saltar la visita',
+    'tour.done': '¡Vamos!',
+    'tour.types.title': '¿Qué coleccionas?',
+    'tour.types.text': 'Libros, películas, juegos, plantas… Elige uno y la app sabe dónde buscar sus portadas.',
+    'tour.list.title': 'Escribe tu lista',
+    'tour.list.text': 'Un título por línea, o importa un archivo CSV. ¿No sabes qué poner? Probar un ejemplo la rellena por ti.',
+    'tour.folder.title': 'Elige una carpeta',
+    'tour.folder.text': 'Las portadas se guardan aquí. Imprimir portadas abre también esta carpeta.',
+    'tour.download.title': 'Descarga las portadas',
+    'tour.download.text': 'Un clic (o Ctrl+Enter) y llegan una a una. Nunca se sobrescriben los archivos que ya tienes.',
+    'tour.print.title': 'Imprimir portadas',
+    'tour.print.text': 'Elige tus portadas e imprímelas en hojas, lomos, polaroids o fichas de reseña.',
+    'tour.pages.title': 'Crear páginas',
+    'tour.pages.text': 'Registros de hábitos, calendarios, fases lunares, mapas y más, listos para imprimir a tamaño real.',
+    'tour.settings.title': 'Hazla tuya',
+    'tour.settings.text': 'Cambia el tema y el idioma, añade claves de API y elige qué se muestra en Ajustes.',
+
     // Settings dialog.
     'settings.title': 'Ajustes',
     'settings.tabGeneral': 'General',

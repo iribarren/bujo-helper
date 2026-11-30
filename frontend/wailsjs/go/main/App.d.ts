@@ -35,6 +35,8 @@ export function LetteringFonts():Promise<Array<main.LetteringFontInfo>>;
 
 export function ListCovers(arg1:string):Promise<Array<main.CoverView>>;
 
+export function MarkTourSeen():Promise<void>;
+
 export function MediaTypes():Promise<Array<main.MediaTypeInfo>>;
 
 export function OpenFile(arg1:string):Promise<void>;

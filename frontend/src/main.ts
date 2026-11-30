@@ -9,6 +9,7 @@ import {
     HasBuiltInBGGToken,
     ImportCSV,
     ImportCSVPath,
+    MarkTourSeen,
     MediaTypes,
     OpenFolder,
     RetryItem,
@@ -29,6 +30,7 @@ import {applyTheme} from './theme';
 import {bindSaveShortcut} from './shortcuts';
 import {showToast} from './toast';
 import {addInfoDots, initTooltips} from './tooltip';
+import {initTour} from './tour';
 import {chooseShown, hiddenSections, visibleItems, type View} from './view';
 
 // Payload of the "job:item" event (Go: ItemEvent).
@@ -1015,12 +1017,27 @@ document.addEventListener('keydown', (e) => {
 bindSaveShortcut({tab: 'print', button: byId<HTMLButtonElement>('export-pdf'), currentTab: () => appRoot.dataset.tab ?? 'download'});
 bindSaveShortcut({tab: 'pages', button: byId<HTMLButtonElement>('pages-export'), currentTab: () => appRoot.dataset.tab ?? 'download'});
 
+// The quick tour, from the header's ? button (and once on its own, see
+// showTourOnce). It starts on the Download tab. Ending it the first time
+// remembers it was seen; a failure to save only means it shows again at the
+// next start.
+let tourSeen = true;
+const tour = initTour({
+    button: byId<HTMLButtonElement>('tour-open'),
+    beforeStart: () => tabs.select('download'),
+    onEnd: () => {
+        if (tourSeen) return;
+        tourSeen = true;
+        MarkTourSeen().catch((err) => console.warn(`Could not remember the quick tour: ${errorText(err)}`));
+    },
+});
+
 // Ctrl+Enter starts a download; it does nothing outside the Download tab or
-// while the Settings dialog is shown. This capture listener runs before the
-// document listener above.
+// while the Settings dialog or the quick tour is shown. This capture
+// listener runs before the document listener above.
 window.addEventListener('keydown', (e) => {
     const tab = appRoot.dataset.tab ?? 'download';
-    const blocked = tab !== 'download' || (settingsDialog?.isOpen() ?? false);
+    const blocked = tab !== 'download' || (settingsDialog?.isOpen() ?? false) || tour.isOpen();
     if (blocked && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.stopPropagation();
     }
@@ -1102,10 +1119,26 @@ async function init() {
     else ui.items.focus();
     // The first run on this computer opens Settings, once: Go writes the
     // settings file when it answers. A failure only skips it.
+    let first = false;
     try {
-        if (await FirstRun()) settingsDialog.open();
+        first = await FirstRun();
+        if (first) settingsDialog.open();
     } catch (err) {
         console.warn(`Could not ask whether this is the first run: ${errorText(err)}`);
+    }
+    showTourOnce(first);
+}
+
+// showTourOnce starts the quick tour when the saved settings say it was
+// never seen (unreadable settings show nothing): at once, or on the first
+// run once Settings closes.
+function showTourOnce(afterSettings: boolean) {
+    if (!startSettings || startSettings.tourSeen) return;
+    tourSeen = false;
+    if (afterSettings) {
+        byId<HTMLDialogElement>('settings-dialog').addEventListener('close', () => tour.start(), {once: true});
+    } else {
+        tour.start();
     }
 }
 

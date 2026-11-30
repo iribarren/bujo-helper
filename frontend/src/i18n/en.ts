@@ -468,6 +468,28 @@ export const en = {
     'crop.strip4': 'Photo strip (4 frames)',
     'crop.wallet': 'Wallet',
 
+    // Quick tour (tour.ts).
+    'tour.label': 'Quick tour',
+    'tour.step': 'Step {n} of {total}',
+    'tour.next': 'Next',
+    'tour.back': 'Back',
+    'tour.skip': 'Skip tour',
+    'tour.done': "Let's go!",
+    'tour.types.title': 'What do you collect?',
+    'tour.types.text': 'Books, films, games, plants… Pick one and the app knows where to look for its covers.',
+    'tour.list.title': 'Write your list',
+    'tour.list.text': 'One title per line, or import a CSV file. Not sure what to write? Try an example fills it in for you.',
+    'tour.folder.title': 'Choose a folder',
+    'tour.folder.text': 'The covers are saved here. Print covers opens this folder too.',
+    'tour.download.title': 'Download the covers',
+    'tour.download.text': 'One click (or Ctrl+Enter) and they arrive one by one. Existing files are never overwritten.',
+    'tour.print.title': 'Print covers',
+    'tour.print.text': 'Pick your covers and print them as cover sheets, spines, polaroids or review cards.',
+    'tour.pages.title': 'Make pages',
+    'tour.pages.text': 'Habit trackers, calendars, moon phases, maps and more, ready to print at true size.',
+    'tour.settings.title': 'Make it yours',
+    'tour.settings.text': 'Change the theme and the language, add API keys and choose what is shown in Settings.',
+
     // Settings dialog.
     'settings.title': 'Settings',
     'settings.tabGeneral': 'General',

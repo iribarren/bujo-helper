@@ -16,11 +16,11 @@
                 <p id="app-tagline" class="tagline" data-i18n="app.tagline">covers &amp; pages for your journal</p>
             </div>
         </div>
-        <!-- Icon-only buttons: main.ts draws each data-icon; the quick tour
-             stays hidden until it exists. Every title shows as the custom
-             tooltip (tooltip.ts); a data-info caption gets a "?" info dot. -->
+        <!-- Icon-only buttons: main.ts draws each data-icon; tour.ts starts
+             the quick tour. Every title shows as the custom tooltip
+             (tooltip.ts); a data-info caption gets a "?" info dot. -->
         <div class="header-controls">
-            <button id="tour-open" class="icon-button" type="button" data-icon="question" hidden
+            <button id="tour-open" class="icon-button" type="button" data-icon="question"
                     aria-label="Take the quick tour" data-i18n-aria-label="app.tour" data-i18n-title="app.tourTip"></button>
             <button id="settings-open" class="icon-button" type="button" data-icon="sliders"
                     aria-label="Settings" data-i18n-aria-label="app.settings" data-i18n-title="app.settingsTip"></button>
@@ -48,7 +48,7 @@
 
     <div id="panel-download" class="panel split" role="tabpanel" aria-labelledby="tab-download">
     <section class="column side download-input">
-        <div class="step">
+        <div id="step-collect" class="step">
             <h2 class="step-heading"><span class="step-badge" aria-hidden="true">1</span><span id="media-type-label"
                     data-i18n="download.stepCollect">What are you collecting?</span></h2>
             <!-- Media type chips with icons: filled by main.ts. -->
@@ -63,7 +63,7 @@
             </a>
         </div>
 
-        <div class="step list-step">
+        <div id="step-list" class="step list-step">
             <div class="step-head">
                 <h2 class="step-heading"><span class="step-badge butter" aria-hidden="true">2</span><span
                         data-i18n="download.stepList">Write your list</span></h2>
@@ -89,7 +89,7 @@
             </div>
         </div>
 
-        <div class="step">
+        <div id="step-where" class="step">
             <h2 class="step-heading"><span class="step-badge sage" aria-hidden="true">3</span><span
                     data-i18n="download.stepWhere">Where should they go?</span></h2>
             <div class="options">
@@ -405,6 +405,27 @@
         <div class="row">
             <button id="settings-close" class="ghost" type="button" data-i18n="settings.close">Close</button>
             <button id="settings-save" class="primary" type="button" data-i18n="settings.save">Save</button>
+        </div>
+    </div>
+</dialog>
+<!-- The quick tour (tour.ts): the page dimmed around a spotlight on the
+     step's element, and a paper card beside it. A modal dialog, so the page
+     underneath is out of reach until it ends. -->
+<dialog id="tour" class="tour" aria-modal="true" aria-label="Quick tour" data-i18n-aria-label="tour.label">
+    <div id="tour-spotlight" class="tour-spotlight" aria-hidden="true"></div>
+    <div id="tour-card" class="tour-card">
+        <span class="washi washi-rose" aria-hidden="true"></span>
+        <div class="tour-body" aria-live="polite">
+            <p id="tour-step" class="tour-step"></p>
+            <h2 id="tour-title" class="tour-title"></h2>
+            <p id="tour-text" class="tour-text"></p>
+        </div>
+        <div class="tour-actions">
+            <button id="tour-skip" class="ghost" type="button" data-i18n="tour.skip">Skip tour</button>
+            <div class="row">
+                <button id="tour-back" type="button" data-i18n="tour.back">Back</button>
+                <button id="tour-next" class="primary" type="button">Next</button>
+            </div>
         </div>
     </div>
 </dialog>
