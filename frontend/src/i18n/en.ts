@@ -36,6 +36,9 @@ export const en = {
     'download.stepList': 'Write your list',
     'download.stepWhere': 'Where should they go?',
     'download.import': 'Import CSV…',
+    'download.importTitle': 'Replaces the list with the rows of a .csv file. You can also drop a file on the list.',
+    'download.dropHere': 'Drop your .csv file here',
+    'download.errDropNotCSV': 'Only .csv files can be dropped here. Save your list as CSV and try again.',
     'download.tryExample': 'Try an example',
     // {noun} is the media type, e.g. "books".
     'download.tryExampleTitle_one': 'Fills in {n} sample {noun} so you can see how it works',

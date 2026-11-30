@@ -8,6 +8,7 @@ import {
     GetSettings,
     HasBuiltInBGGToken,
     ImportCSV,
+    ImportCSVPath,
     MediaTypes,
     OpenFolder,
     RetryItem,
@@ -15,7 +16,7 @@ import {
     Start,
 } from '../wailsjs/go/main/App';
 import {main, settings} from '../wailsjs/go/models';
-import {EventsOn} from '../wailsjs/runtime/runtime';
+import {EventsOn, OnFileDrop} from '../wailsjs/runtime/runtime';
 import {applyDom, has, label, onLangChange, t, tn, type MessageKey} from './i18n';
 import {icon, isIconName} from './icons';
 import {useLanguage} from './language';
@@ -765,16 +766,31 @@ async function cancelDownload() {
     }
 }
 
-async function importCSV() {
+// importCSV replaces the list with the items of a CSV file: the one read
+// replaces the list, or "" (a cancelled dialog) leaves it.
+async function importCSV(read: () => Promise<string> = ImportCSV) {
     hideError();
     try {
-        const text = await ImportCSV();
+        const text = await read();
         if (text === '') return; // dialog cancelled
         ui.items.value = text;
         updateCount();
     } catch (err) {
         showError(t('download.errImport', {error: errorText(err)}));
     }
+}
+
+// importDropped imports the first .csv of the files dropped on the list,
+// like Import CSV. Drops while another tab shows or a download runs (the
+// list is disabled then) do nothing.
+function importDropped(paths: string[]) {
+    if ((appRoot.dataset.tab ?? 'download') !== 'download' || busy()) return;
+    const csv = paths.find((path) => /\.csv$/i.test(path.trim()));
+    if (!csv) {
+        showError(t('download.errDropNotCSV'));
+        return;
+    }
+    importCSV(() => ImportCSVPath(csv));
 }
 
 // tryExample replaces the list with the media type's samples; a list that
@@ -911,7 +927,7 @@ ui.items.addEventListener('input', updateCount);
 ui.settingsOpen.addEventListener('click', () => settingsDialog?.open());
 // The key tip opens Settings where the keys are.
 ui.keyTipSettings.addEventListener('click', () => settingsDialog?.open('keys'));
-ui.importBtn.addEventListener('click', importCSV);
+ui.importBtn.addEventListener('click', () => importCSV());
 ui.sampleCsv.addEventListener('click', saveSampleCSV);
 ui.tryExample.addEventListener('click', tryExample);
 ui.browse.addEventListener('click', browseFolder);
@@ -959,6 +975,11 @@ ui.printThese.addEventListener('click', () => {
     printSheet?.showFolder(jobFolder || ui.outputDir.value);
     tabs.select('print', true);
 });
+
+// Files dropped on a drop target, the list (style.css: --wails-drop-target);
+// the Wails runtime marks it wails-drop-target-active while a file is
+// dragged over it, which shows the drop overlay.
+OnFileDrop((_x, _y, paths) => importDropped(paths), true);
 
 // Esc stops a running download, like Stop (or a Try again search), while the Download tab shows and
 // Esc has nothing else to close: an open dialog (Settings), the lettering

@@ -528,6 +528,36 @@ func TestImportCSVFile(t *testing.T) {
 	}
 }
 
+// A dropped CSV file imports like one chosen with Import CSV; only .csv
+// files (in any case) are read.
+func TestImportCSVPath(t *testing.T) {
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	dir := t.TempDir()
+	for _, name := range []string{"books.csv", "BOOKS.CSV"} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("title,author\nDune,Frank Herbert\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := a.ImportCSVPath(path); err != nil || got != "Dune, Frank Herbert\n" {
+			t.Errorf("ImportCSVPath(%s) = %q, %v", name, got, err)
+		}
+	}
+	text := filepath.Join(dir, "books.txt")
+	if err := os.WriteFile(text, []byte("title,author\nDune,Frank Herbert\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ImportCSVPath(text); !errors.Is(err, ErrNotCSV) || !strings.Contains(err.Error(), "books.txt") {
+		t.Errorf("ImportCSVPath(books.txt) err = %v, want ErrNotCSV naming the file", err)
+	}
+	if _, err := a.ImportCSVPath("  "); !errors.Is(err, ErrNotCSV) {
+		t.Errorf("ImportCSVPath(blank) err = %v, want ErrNotCSV", err)
+	}
+	// A missing or empty .csv fails like Import CSV, naming the file.
+	if _, err := a.ImportCSVPath(filepath.Join(dir, "missing.csv")); err == nil || !strings.HasPrefix(err.Error(), "missing.csv: ") {
+		t.Errorf("ImportCSVPath(missing.csv) err = %v", err)
+	}
+}
+
 func TestImportRecipesFile(t *testing.T) {
 	dir := t.TempDir()
 	good := filepath.Join(dir, "recipes.md")

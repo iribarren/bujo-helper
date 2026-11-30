@@ -519,6 +519,22 @@ func (a *App) ImportCSV() (string, error) {
 	return importCSVFile(path, a.language())
 }
 
+// ErrNotCSV is what ImportCSVPath fails with (errors.Is) for a file that is
+// not a .csv file. Its message is English only: the UI checks the name
+// first and shows its own (translated) message.
+var ErrNotCSV = errors.New("not a .csv file")
+
+// ImportCSVPath returns the items of the CSV file at path, a file dropped
+// on the list, as "Title, Creator" lines, like ImportCSV. Only a .csv
+// file (any case) is read.
+func (a *App) ImportCSVPath(path string) (string, error) {
+	path = strings.TrimSpace(path)
+	if !strings.EqualFold(filepath.Ext(path), ".csv") {
+		return "", fmt.Errorf("%s: %w", filepath.Base(path), ErrNotCSV)
+	}
+	return importCSVFile(path, a.language())
+}
+
 // importCSVFile reads the items of the CSV file at path as "Title, Creator"
 // lines. A file with no items is an error, in lang.
 func importCSVFile(path string, lang i18n.Lang) (string, error) {

@@ -1871,6 +1871,35 @@ textarea {
     pointer-events: none;
 }
 
+/* The list is where a .csv file drops (main.ts: OnFileDrop with drop
+   targets). The Wails runtime finds drop targets by this inherited custom
+   property and sets wails-drop-target-active while a file is over one:
+   then a dashed rose overlay says where to drop. */
+.lined-list {
+    --wails-drop-target: drop;
+}
+
+.drop-overlay {
+    position: absolute;
+    z-index: 1;
+    inset: 6px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 2px dashed var(--accent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent-tint) 94%, transparent);
+    color: var(--accent-ink);
+    font-size: 15px;
+    font-weight: 800;
+    pointer-events: none;
+}
+
+.lined-list.wails-drop-target-active > .drop-overlay {
+    display: flex;
+}
+
 .lined-list:has(textarea:focus-visible) {
     border-color: var(--accent);
     outline: 2px solid var(--accent);

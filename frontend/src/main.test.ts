@@ -3,9 +3,9 @@ import {resolve} from 'node:path';
 
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
-import {Cancel, ChooseFolder, ExportPage, FirstRun, GetSettings, ListCovers, OpenFolder, RetryItem, Start} from '../wailsjs/go/main/App';
+import {Cancel, ChooseFolder, ExportPage, FirstRun, GetSettings, ImportCSVPath, ListCovers, OpenFolder, RetryItem, Start} from '../wailsjs/go/main/App';
 import {main} from '../wailsjs/go/models';
-import {BrowserOpenURL, EventsOn} from '../wailsjs/runtime/runtime';
+import {BrowserOpenURL, EventsOn, OnFileDrop} from '../wailsjs/runtime/runtime';
 import {has} from './i18n';
 import {en} from './i18n/en';
 import {es} from './i18n/es';
@@ -93,6 +93,7 @@ function lookedUpByMistake(calls: Array<[key: string]>): string[] {
 vi.mock('../wailsjs/runtime/runtime', () => ({
     EventsOn: vi.fn(() => () => undefined),
     BrowserOpenURL: vi.fn(),
+    OnFileDrop: vi.fn(),
 }));
 
 function el<T extends HTMLElement>(id: string): T {
@@ -113,6 +114,10 @@ function selectType(id: string) {
 }
 
 const handlers = new Map<string, (payload: unknown) => void>();
+// The file drop handler main.ts gave OnFileDrop, and whether it asked for
+// drop targets only.
+let dropFiles: (x: number, y: number, paths: string[]) => void = () => undefined;
+let dropUsesTarget: boolean | undefined;
 
 // handler is the Wails event handler main.ts registered for name.
 function handler(name: string): (payload: unknown) => void {
@@ -166,6 +171,8 @@ beforeAll(async () => {
     for (const [event, handler] of vi.mocked(EventsOn).mock.calls) {
         handlers.set(event, handler as (payload: unknown) => void);
     }
+    const [drop] = vi.mocked(OnFileDrop).mock.calls;
+    if (drop) [dropFiles, dropUsesTarget] = drop;
     await vi.waitFor(() => expect(el('media-type').querySelectorAll('[role="radio"]').length).toBe(mediaTypes.length));
     await vi.waitFor(() => expect(FirstRun).toHaveBeenCalled());
     firstRunCalls = vi.mocked(FirstRun).mock.calls.length;
@@ -1351,6 +1358,94 @@ describe('try again', () => {
         handler('job:item')(item(1, 'cancelled', {code: 'cancelled'}));
         handler('job:retry-done')({index: 1, status: 'cancelled'});
         expect(el('summary').textContent).toBe('1 downloaded, 3 failed, 2 cancelled');
+    });
+});
+
+describe('csv drop', () => {
+    afterEach(async () => {
+        await useLanguage('en');
+        el('banner-close').click();
+        el('tab-download').click();
+        vi.mocked(ImportCSVPath).mockReset();
+        el<HTMLTextAreaElement>('items').value = '';
+        el('items').dispatchEvent(new Event('input'));
+    });
+
+    const overlay = () => el('items').closest('.lined-list')?.querySelector<HTMLElement>('.drop-overlay');
+
+    it('listens for files dropped on a drop target', () => {
+        expect(typeof dropFiles).toBe('function');
+        expect(dropUsesTarget).toBe(true);
+    });
+
+    it('says where to drop on the list while a file is dragged over it', async () => {
+        expect(overlay()?.getAttribute('aria-hidden')).toBe('true');
+        expect(overlay()?.textContent).toBe('Drop your .csv file here');
+        await useLanguage('es');
+        expect(overlay()?.textContent).toBe(es['download.dropHere']);
+    });
+
+    it('mentions dropping in the Import CSV tooltip', async () => {
+        expect(el('import').title).toBe('Replaces the list with the rows of a .csv file. You can also drop a file on the list.');
+        await useLanguage('es');
+        expect(el('import').title).toBe(es['download.importTitle']);
+    });
+
+    it('imports a dropped .csv file like Import CSV', async () => {
+        el<HTMLTextAreaElement>('items').value = 'Old';
+        vi.mocked(ImportCSVPath).mockResolvedValueOnce('Dune, Frank Herbert\nEmma, Jane Austen\n');
+        dropFiles(10, 20, ['/home/me/Books.CSV']);
+        await vi.waitFor(() => expect(el<HTMLTextAreaElement>('items').value).toBe('Dune, Frank Herbert\nEmma, Jane Austen\n'));
+        expect(ImportCSVPath).toHaveBeenCalledWith('/home/me/Books.CSV');
+        expect(el('count').textContent).toBe('2 items');
+    });
+
+    it('takes the first .csv of several files', async () => {
+        vi.mocked(ImportCSVPath).mockResolvedValueOnce('Dune\n');
+        dropFiles(0, 0, ['/a/photo.png', '/a/books.csv', '/a/more.csv']);
+        await vi.waitFor(() => expect(el<HTMLTextAreaElement>('items').value).toBe('Dune\n'));
+        expect(ImportCSVPath).toHaveBeenCalledTimes(1);
+        expect(ImportCSVPath).toHaveBeenCalledWith('/a/books.csv');
+    });
+
+    it('explains when no .csv file was dropped', async () => {
+        el<HTMLTextAreaElement>('items').value = 'Old';
+        dropFiles(0, 0, ['/a/photo.png', '/a/notes.txt']);
+        expect(ImportCSVPath).not.toHaveBeenCalled();
+        expect(el('banner').hidden).toBe(false);
+        expect(el('banner-text').textContent).toBe('Only .csv files can be dropped here. Save your list as CSV and try again.');
+        expect(el<HTMLTextAreaElement>('items').value).toBe('Old');
+        await useLanguage('es');
+        dropFiles(0, 0, ['/a/photo.png']);
+        expect(el('banner-text').textContent).toBe(es['download.errDropNotCSV']);
+    });
+
+    it('shows an import error in the banner', async () => {
+        vi.mocked(ImportCSVPath).mockRejectedValueOnce(new Error('empty.csv: no items found'));
+        dropFiles(0, 0, ['/a/empty.csv']);
+        await vi.waitFor(() => expect(el('banner-text').textContent).toBe('Could not import CSV: empty.csv: no items found'));
+    });
+
+    it('ignores drops on other tabs', () => {
+        el('tab-print').click();
+        dropFiles(0, 0, ['/a/books.csv']);
+        el('tab-pages').click();
+        dropFiles(0, 0, ['/a/books.csv']);
+        expect(ImportCSVPath).not.toHaveBeenCalled();
+        expect(el('banner').hidden).toBe(true);
+    });
+
+    it('ignores drops while a download runs', async () => {
+        el<HTMLInputElement>('output-dir').value = '/covers';
+        el<HTMLTextAreaElement>('items').value = 'Dune';
+        vi.mocked(Start).mockResolvedValueOnce([]);
+        el('start').click();
+        await vi.waitFor(() => expect(el('cancel').hidden).toBe(false));
+        dropFiles(0, 0, ['/a/books.csv']);
+        expect(ImportCSVPath).not.toHaveBeenCalled();
+        handler('job:done')({ok: 0, failed: 0, cancelled: 0});
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+        clearToasts();
     });
 });
 

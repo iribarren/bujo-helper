@@ -27,6 +27,8 @@ export function HasBuiltInBGGToken():Promise<boolean>;
 
 export function ImportCSV():Promise<string>;
 
+export function ImportCSVPath(arg1:string):Promise<string>;
+
 export function ImportRecipes():Promise<Array<sheet.Recipe>>;
 
 export function LetteringFonts():Promise<Array<main.LetteringFontInfo>>;

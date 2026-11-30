@@ -46,6 +46,10 @@ export function ImportCSV() {
   return window['go']['main']['App']['ImportCSV']();
 }
 
+export function ImportCSVPath(arg1) {
+  return window['go']['main']['App']['ImportCSVPath'](arg1);
+}
+
 export function ImportRecipes() {
   return window['go']['main']['App']['ImportRecipes']();
 }
