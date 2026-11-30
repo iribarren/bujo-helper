@@ -295,7 +295,7 @@ describe('tooltips', () => {
         await useLanguage('es');
         const dot = el('country').closest('label')?.querySelector<HTMLButtonElement>('.info-dot');
         expect(dot?.title).toBe(es['download.countryTitle']);
-        expect(dot?.getAttribute('aria-label')).toBe(es['app.infoAbout'].replace('{label}', es['download.country']));
+        expect(dot?.getAttribute('aria-label')).toBe(es['app.infoAbout'].replace('{label}', es['download.editionCountry']));
         await useLanguage('en');
     });
 });
@@ -576,8 +576,8 @@ describe('sources line', () => {
     });
 
     const cases: Array<[type: string, want: string]> = [
-        ['books', 'Sources tried in order: Apple Books, Open Library, Amazon'],
-        ['nature', 'Sources tried in order: Wikimedia Commons, Biodiversity Heritage Library'],
+        ['books', 'Looks in Apple Books, Open Library, Amazon, in that order.'],
+        ['nature', 'Looks in Wikimedia Commons, Biodiversity Heritage Library, in that order.'],
     ];
     for (const [type, want] of cases) {
         it(`lists the ${type} sources under the media types`, () => {
@@ -595,7 +595,7 @@ describe('sources line', () => {
     it('follows the language', async () => {
         selectType('books');
         await useLanguage('es');
-        expect(el('sources').textContent).toBe('Fuentes consultadas por orden: Apple Books, Open Library, Amazon');
+        expect(el('sources').textContent).toBe('Busca en Apple Books, Open Library, Amazon, por este orden.');
     });
 });
 
@@ -800,10 +800,233 @@ describe('failed items', () => {
         expect(detail()).toBe('boom');
         expect(lookedUpByMistake(vi.mocked(has).mock.calls)).toEqual([]);
         handler('job:item')(failed('not_found'));
-        expect(detail()).toBe('Not found');
+        expect(detail()).toBe('No match yet. Check the spelling.');
 
         handler('job:done')({ok: 0, failed: 1, cancelled: 0});
         await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+    });
+});
+
+describe('download steps', () => {
+    afterEach(async () => {
+        await useLanguage('en');
+        el<HTMLTextAreaElement>('items').value = '';
+        el('items').dispatchEvent(new Event('input'));
+    });
+
+    const headings = () => Array.from(el('panel-download').querySelectorAll('.step-heading'), (node) => ({
+        badge: node.querySelector('.step-badge')?.textContent,
+        hidden: node.querySelector('.step-badge')?.getAttribute('aria-hidden'),
+        text: node.textContent?.replace(/^\d/, ''),
+    }));
+
+    it('number the three input steps, in both languages', async () => {
+        expect(headings()).toEqual([
+            {badge: '1', hidden: 'true', text: 'What are you collecting?'},
+            {badge: '2', hidden: 'true', text: 'Write your list'},
+            {badge: '3', hidden: 'true', text: 'Where should they go?'},
+        ]);
+        const badges = Array.from(el('panel-download').querySelectorAll('.step-badge'), (node) => node.className);
+        expect(badges).toEqual(['step-badge', 'step-badge butter', 'step-badge sage']);
+        await useLanguage('es');
+        expect(headings().map((h) => h.text)).toEqual([es['download.stepCollect'], es['download.stepList'], es['download.stepWhere']]);
+    });
+
+    it('name the media type group after the first step', () => {
+        const name = document.getElementById(el('media-type').getAttribute('aria-labelledby') ?? '');
+        expect(name?.textContent).toBe('What are you collecting?');
+    });
+
+    it('show each media type as a chip with its icon, none for an unknown id', () => {
+        for (const id of ['books', 'nature', 'podcasts']) {
+            const chip = mediaRadio(id);
+            expect(chip.classList.contains('chip'), id).toBe(true);
+            expect(chip.querySelector(':scope > svg.icon'), id).not.toBeNull();
+        }
+        expect(mediaRadio('books').textContent).toBe('Books');
+        expect(mediaRadio('unlabelled').querySelector('svg')).toBeNull();
+        expect(mediaRadio('unlabelled').textContent).toBe('Unlabelled');
+    });
+
+    it('say the list format from the creator label', async () => {
+        selectType('books');
+        expect(el('list-format').textContent).toBe('One per line: Title, Author');
+        expect(el('list-format').querySelector('strong')?.textContent).toBe('Title, Author');
+        selectType('nature');
+        expect(el('list-format').textContent).toBe('One per line: Name');
+        await useLanguage('es');
+        selectType('books');
+        expect(el('list-format').textContent).toBe('Uno por línea: Título, Autor');
+    });
+
+    it('show the count as a pill under the lined list', () => {
+        expect(el('count').classList.contains('count-pill')).toBe(true);
+        expect(el('items').classList.contains('lined')).toBe(true);
+        expect(el('count').textContent).toBe('0 items');
+    });
+
+    it('pluralise the start button from the item count, keeping its icon', async () => {
+        const label = () => el('start').textContent;
+        const type = (text: string) => {
+            el<HTMLTextAreaElement>('items').value = text;
+            el('items').dispatchEvent(new Event('input'));
+        };
+        expect(label()).toBe('Download covers');
+        type('Dune, Frank Herbert');
+        expect(label()).toBe('Download 1 cover');
+        type('Dune, Frank Herbert\n# note\nEmma, Jane Austen\nCirce');
+        expect(label()).toBe('Download 3 covers');
+        expect(el('start').querySelector(':scope > svg.icon')).not.toBeNull();
+        expect(el('start').title).toBe(en['download.startTitle']);
+        await useLanguage('es');
+        expect(label()).toBe('Descargar 3 portadas');
+    });
+
+    it('say existing files are never overwritten, and keep Cancel as a quiet button', () => {
+        expect(el('panel-download').querySelector('.actions .download-note')?.textContent)
+            .toBe('Existing files are never overwritten.');
+        expect(el('cancel').classList.contains('ghost')).toBe(true);
+    });
+
+    it('show the folder with an icon and a Change button, and the edition country', async () => {
+        expect(el('output-dir').closest('.folder-field')?.querySelector('svg.icon')).not.toBeNull();
+        expect(el('browse').textContent).toBe('Change…');
+        const caption = el('country').closest('label')?.querySelector('[data-i18n]');
+        expect(caption?.textContent).toBe('Edition country');
+        await useLanguage('es');
+        expect(el('browse').textContent).toBe(es['download.change']);
+        expect(caption?.textContent).toBe(es['download.editionCountry']);
+    });
+});
+
+describe('download results', () => {
+    afterEach(async () => {
+        await useLanguage('en');
+        await resetFolders();
+    });
+
+    const views = [
+        new main.ItemView({index: 0, title: 'Dune', creator: 'Frank Herbert'}),
+        new main.ItemView({index: 1, title: 'Circe', creator: 'Madeline Miller'}),
+        new main.ItemView({index: 2, title: 'Emma', creator: ''}),
+        new main.ItemView({index: 3, title: 'Robin', creator: ''}),
+    ];
+
+    async function startJob() {
+        el<HTMLInputElement>('output-dir').value = '/covers';
+        el<HTMLTextAreaElement>('items').value = 'Dune, Frank Herbert\nCirce, Madeline Miller\nEmma\nRobin';
+        vi.mocked(Start).mockResolvedValueOnce(views);
+        el('start').click();
+        await vi.waitFor(() => expect(el('results').children.length).toBe(4));
+    }
+
+    function item(index: number, status: string, extra: Record<string, string> = {}) {
+        const v = views[index];
+        return {index, title: v.title, creator: v.creator, status, path: '', source: '', matched: '', code: '', error: '', ...extra};
+    }
+
+    const row = (index: number) => el('results').children[index] as HTMLLIElement;
+    const sticker = (index: number) => row(index).querySelector<HTMLElement>('.sticker');
+    const thumb = (index: number) => row(index).querySelector<HTMLElement>('.result-thumb');
+
+    it('sit in a "Your haul" card with two washi strips', () => {
+        const card = el('results').closest('.haul');
+        expect(card?.querySelector('h2')?.textContent).toBe('Your haul');
+        const strips = Array.from(card?.querySelectorAll(':scope > .washi') ?? [], (node) => [node.className, node.getAttribute('aria-hidden')]);
+        expect(strips).toEqual([['washi washi-lavender', 'true'], ['washi washi-butter tilt-right', 'true']]);
+    });
+
+    it('count progress in words and on an accessible progress bar', async () => {
+        await startJob();
+        const bar = el('progress-bar').parentElement!;
+        expect(bar.getAttribute('role')).toBe('progressbar');
+        expect(bar.getAttribute('aria-label')).toBe('Download progress');
+        expect([bar.getAttribute('aria-valuemin'), bar.getAttribute('aria-valuenow'), bar.getAttribute('aria-valuemax')]).toEqual(['0', '0', '4']);
+        expect(el('progress-text').textContent).toBe('0 of 4 done');
+        handler('job:item')(item(0, 'ok', {path: '/covers/Dune.jpg', source: 'Apple Books', thumbUrl: '/thumbs?path=%2Fcovers%2FDune.jpg'}));
+        expect(bar.getAttribute('aria-valuenow')).toBe('1');
+        expect(el('progress-text').textContent).toBe('1 of 4 done');
+        await useLanguage('es');
+        expect(el('progress-text').textContent).toBe('1 de 4 hechas');
+        handler('job:done')({ok: 1, failed: 0, cancelled: 3});
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+    });
+
+    it('show a sticker, a cover slot and a detail line per status', async () => {
+        await startJob();
+        for (let i = 0; i < 4; i++) {
+            expect(sticker(i)?.className).toBe('status sticker sticker-busy');
+            expect(sticker(i)?.textContent).toBe('Searching...');
+            expect(sticker(i)?.querySelector('.busy-dots')?.getAttribute('aria-hidden')).toBe('true');
+            expect(sticker(i)?.getAttribute('aria-label')).toBe('pending');
+            expect(thumb(i)?.className).toBe('result-thumb');
+            expect(thumb(i)?.children).toHaveLength(0);
+        }
+        expect(row(0).querySelector('.result-title')?.textContent).toBe('Dune');
+        expect(row(0).querySelector('.result-detail')?.textContent).toBe('Frank Herbert');
+        expect(row(2).querySelector('.result-detail')?.textContent).toBe('Waiting…');
+
+        handler('job:item')(item(0, 'ok', {path: '/covers/Dune.jpg', source: 'Apple Books', matched: 'Dune (1965)', thumbUrl: '/thumbs?path=%2Fcovers%2FDune.jpg'}));
+        handler('job:item')(item(1, 'failed', {code: 'not_found', error: 'no match'}));
+        handler('job:item')(item(2, 'ok', {path: '/covers/Emma.jpg', source: 'Open Library', thumbUrl: '/thumbs?path=%2Fcovers%2FEmma.jpg'}));
+        handler('job:item')(item(3, 'cancelled', {code: 'cancelled'}));
+
+        expect(row(0).className).toBe('result ok');
+        expect(sticker(0)?.className).toBe('status sticker sticker-ok');
+        expect(sticker(0)?.textContent).toBe('Saved');
+        expect(sticker(0)?.getAttribute('aria-label')).toBe('downloaded');
+        expect(row(0).querySelector('.result-detail')?.textContent).toBe('Frank Herbert · from Apple Books');
+        expect(row(0).querySelector<HTMLElement>('.result-detail')?.title).toBe('Matched: Dune (1965)\n/covers/Dune.jpg');
+        const img = thumb(0)?.querySelector('img');
+        expect(img?.getAttribute('src')).toBe('/thumbs?path=%2Fcovers%2FDune.jpg');
+        expect(img?.getAttribute('alt')).toBe('');
+        expect(img?.getAttribute('loading')).toBe('lazy');
+        expect(thumb(0)?.getAttribute('aria-hidden')).toBe('true');
+        expect(row(2).querySelector('.result-detail')?.textContent).toBe('from Open Library');
+
+        expect(row(1).className).toBe('result failed');
+        expect(sticker(1)?.className).toBe('status sticker sticker-failed');
+        expect(sticker(1)?.textContent).toBe('No match');
+        expect(sticker(1)?.getAttribute('aria-label')).toBe('failed');
+        expect(thumb(1)?.className).toBe('result-thumb missing');
+        expect(thumb(1)?.querySelector('svg.icon')).not.toBeNull();
+        expect(thumb(1)?.querySelector('img')).toBeNull();
+
+        expect(sticker(3)?.className).toBe('status sticker sticker-stopped');
+        expect(sticker(3)?.textContent).toBe('Stopped');
+        expect(thumb(3)?.className).toBe('result-thumb');
+        expect(thumb(3)?.children).toHaveLength(0);
+
+        // A thumbnail that cannot load leaves the paper slot, also after a
+        // language change redraws the rows.
+        thumb(2)?.querySelector('img')?.dispatchEvent(new Event('error'));
+        expect(thumb(2)?.children).toHaveLength(0);
+        await useLanguage('es');
+        expect(thumb(2)?.children).toHaveLength(0);
+        expect(thumb(0)?.querySelector('img')).toBe(img);
+        expect(sticker(0)?.textContent).toBe(es['sticker.ok']);
+        expect(sticker(1)?.textContent).toBe(es['sticker.not_found']);
+        expect(row(0).querySelector('.result-detail')?.textContent).toBe('Frank Herbert · de Apple Books');
+
+        handler('job:done')({ok: 2, failed: 1, cancelled: 1});
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+    });
+
+    it('label a failure without a match code as failed, with a paper slot for an ok item without a thumbnail', async () => {
+        await startJob();
+        handler('job:item')(item(0, 'failed', {error: 'boom'}));
+        handler('job:item')(item(1, 'ok', {path: '/covers/Circe.jpg', source: 'Amazon'}));
+        expect(sticker(0)?.textContent).toBe('Failed');
+        expect(thumb(0)?.className).toBe('result-thumb missing');
+        expect(thumb(1)?.children).toHaveLength(0);
+        handler('job:done')({ok: 1, failed: 1, cancelled: 2});
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+    });
+
+    it('offer Open folder with an icon and Print these covers as a soft button', () => {
+        expect(el('open-folder').querySelector(':scope > svg.icon')).not.toBeNull();
+        expect(el('open-folder').textContent).toBe('Open folder');
+        expect(el('print-these').classList.contains('soft')).toBe(true);
     });
 });
 

@@ -48,9 +48,11 @@
 
     <div id="panel-download" class="panel split" role="tabpanel" aria-labelledby="tab-download">
     <section class="column side download-input">
-        <div class="field">
-            <span id="media-type-label" data-i18n="app.mediaType">Media type</span>
-            <div id="media-type" class="radio-grid" role="radiogroup" aria-labelledby="media-type-label"></div>
+        <div class="step">
+            <h2 class="step-heading"><span class="step-badge" aria-hidden="true">1</span><span id="media-type-label"
+                    data-i18n="download.stepCollect">What are you collecting?</span></h2>
+            <!-- Media type chips with icons: filled by main.ts. -->
+            <div id="media-type" class="chip-group" role="radiogroup" aria-labelledby="media-type-label"></div>
             <p id="sources" class="sources muted" hidden></p>
             <!-- The official "Powered by BGG" logo, unmodified; settings.ts sets the
                  image sources and opens the link in the system browser. -->
@@ -61,42 +63,66 @@
             </a>
         </div>
 
-        <div class="toolbar">
-            <button id="import" type="button" data-i18n="download.import">Import CSV…</button>
-            <button id="sample-csv" class="link-button" type="button">Sample CSV</button>
-            <span id="sample-status" class="muted" aria-live="polite"></span>
-            <span id="count" class="muted">0 items</span>
-        </div>
-        <textarea id="items" spellcheck="false" autocomplete="off" aria-label="Items, one per line" data-i18n-aria-label="download.itemsLabel"></textarea>
-
-        <div class="options">
-            <div class="field grow">
-                <label for="output-dir" data-i18n="download.outputFolder">Output folder</label>
-                <div class="row">
-                    <input id="output-dir" type="text" readonly/>
-                    <button id="browse" type="button" data-i18n="download.browse">Browse…</button>
+        <div class="step list-step">
+            <div class="step-head">
+                <h2 class="step-heading"><span class="step-badge butter" aria-hidden="true">2</span><span
+                        data-i18n="download.stepList">Write your list</span></h2>
+                <div class="toolbar">
+                    <button id="import" type="button" data-icon="upload"><span data-i18n="download.import">Import CSV…</span></button>
+                    <button id="sample-csv" class="link-button" type="button">Sample CSV</button>
+                    <span id="sample-status" class="muted" aria-live="polite"></span>
                 </div>
             </div>
-            <label class="field">
-                <span data-i18n="download.country" data-info="download.countryTitle">Country</span>
-                <input id="country" type="text" value="es" maxlength="2" size="3" autocomplete="off" spellcheck="false"
-                       data-i18n-title="download.countryTitle"/>
-            </label>
+            <!-- A lined notebook page: ruled lines and a rose margin (CSS). -->
+            <div class="lined-list">
+                <textarea id="items" class="lined" spellcheck="false" autocomplete="off" aria-label="Items, one per line"
+                          data-i18n-aria-label="download.itemsLabel"></textarea>
+            </div>
+            <div class="list-foot">
+                <span id="list-format"></span>
+                <span id="count" class="count-pill">0 items</span>
+            </div>
+        </div>
+
+        <div class="step">
+            <h2 class="step-heading"><span class="step-badge sage" aria-hidden="true">3</span><span
+                    data-i18n="download.stepWhere">Where should they go?</span></h2>
+            <div class="options">
+                <div class="field grow">
+                    <label for="output-dir" data-i18n="download.folder">Folder</label>
+                    <div class="row">
+                        <div class="folder-field" data-icon="folder"><input id="output-dir" type="text" readonly/></div>
+                        <button id="browse" type="button" data-i18n="download.change">Change…</button>
+                    </div>
+                </div>
+                <label class="field country-field">
+                    <span data-i18n="download.editionCountry" data-info="download.countryTitle">Edition country</span>
+                    <input id="country" type="text" value="es" maxlength="2" size="3" autocomplete="off" spellcheck="false"
+                           data-i18n-title="download.countryTitle"/>
+                </label>
+            </div>
         </div>
 
         <div class="actions">
-            <button id="start" class="primary" type="button" data-i18n="download.start"
-                    data-i18n-title="download.startTitle" data-shortcut="Ctrl+Enter">Download covers</button>
-            <button id="cancel" type="button" hidden data-i18n="download.cancel">Cancel</button>
+            <!-- main.ts writes the label: "Download {n} covers". -->
+            <button id="start" class="primary" type="button" data-icon="download"
+                    data-i18n-title="download.startTitle" data-shortcut="Ctrl+Enter"><span id="start-label">Download covers</span></button>
+            <span class="download-note muted" data-i18n="download.neverOverwrite">Existing files are never overwritten.</span>
+            <button id="cancel" class="ghost" type="button" hidden data-i18n="download.cancel">Cancel</button>
         </div>
     </section>
 
-    <section class="column download-results">
-        <div class="progress-row">
-            <div class="progress" aria-hidden="true">
-                <div id="progress-bar" class="progress-bar"></div>
-            </div>
-            <span id="progress-text" class="muted">0 / 0</span>
+    <section class="column download-results haul">
+        <!-- Washi tape across the card's top edge. -->
+        <span class="washi washi-lavender" aria-hidden="true"></span>
+        <span class="washi washi-butter tilt-right" aria-hidden="true"></span>
+        <div class="haul-head">
+            <h2 data-i18n="download.haul">Your haul</h2>
+            <span id="progress-text" class="haul-count">0 of 0 done</span>
+        </div>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"
+             aria-label="Download progress" data-i18n-aria-label="download.progressLabel">
+            <div id="progress-bar" class="progress-bar"></div>
         </div>
 
         <p id="rate-limit" class="rate-limit" hidden></p>
@@ -106,8 +132,8 @@
         <footer class="footer">
             <span id="summary" class="muted"></span>
             <div class="row">
-                <button id="open-folder" type="button" hidden data-i18n="download.openFolder">Open folder</button>
-                <button id="print-these" class="accent-outline" type="button" hidden data-i18n="download.printThese">Print these covers</button>
+                <button id="open-folder" type="button" hidden data-icon="folder"><span data-i18n="download.openFolder">Open folder</span></button>
+                <button id="print-these" class="soft" type="button" hidden data-i18n="download.printThese">Print these covers</button>
             </div>
         </footer>
     </section>

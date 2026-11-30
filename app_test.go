@@ -25,6 +25,7 @@ import (
 	"bujo-helper/internal/buildinfo"
 	"bujo-helper/internal/catalog"
 	"bujo-helper/internal/downloader"
+	"bujo-helper/internal/gallery"
 	"bujo-helper/internal/i18n"
 	"bujo-helper/internal/media"
 	"bujo-helper/internal/providers"
@@ -2422,6 +2423,73 @@ func TestItemEventCodes(t *testing.T) {
 		if ev.Code != want[ev.Title] || ev.Error == "" {
 			t.Errorf("%s: code %q (error %q), want code %q and the English detail", ev.Title, ev.Code, ev.Error, want[ev.Title])
 		}
+	}
+}
+
+// A saved cover's event carries the URL of its thumbnail, which the asset
+// handler then serves (on top of any Print gallery listing); a failed item's
+// carries none.
+func TestOkItemEventsCarryAServedThumbURL(t *testing.T) {
+	cover := writeCover(t, t.TempDir(), "cover.jpg", 30, 45)
+	body, err := os.ReadFile(cover)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/cover.jpg" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	a, rec := testApp(t, &fakeProvider{search: func(_ context.Context, item media.Item) ([]media.Candidate, error) {
+		if item.Title == "Missing" {
+			return nil, fmt.Errorf("%w: nothing", media.ErrNotFound)
+		}
+		return []media.Candidate{{Title: item.Title, ImageURLs: []string{srv.URL + "/cover.jpg"}}}, nil
+	}})
+	// A gallery listing of another folder, which the download must not drop.
+	listed := writeCover(t, t.TempDir(), "listed.jpg", 30, 45)
+	if _, err := a.ListCovers(filepath.Dir(listed)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Start(StartRequest{MediaType: "books", Text: "Dune\nMissing", OutputDir: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	rec.waitDone(t)
+	rec.mu.Lock()
+	items := append([]ItemEvent(nil), rec.items...)
+	rec.mu.Unlock()
+	if len(items) != 2 {
+		t.Fatalf("got %d item events", len(items))
+	}
+	serve := func(url string) int {
+		w := httptest.NewRecorder()
+		a.assetHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
+		return w.Code
+	}
+	for _, ev := range items {
+		switch ev.Status {
+		case "ok":
+			if ev.ThumbURL == "" || ev.ThumbURL != gallery.URL(ev.Path) {
+				t.Errorf("%s: thumbUrl %q, want %q", ev.Title, ev.ThumbURL, gallery.URL(ev.Path))
+			} else if code := serve(ev.ThumbURL); code != http.StatusOK {
+				t.Errorf("%s: thumbnail status %d, want 200", ev.Title, code)
+			}
+		default:
+			if ev.ThumbURL != "" {
+				t.Errorf("%s (%s): thumbUrl %q, want none", ev.Title, ev.Status, ev.ThumbURL)
+			}
+		}
+	}
+	if code := serve(gallery.URL(listed)); code != http.StatusOK {
+		t.Errorf("gallery thumbnail status %d after the download, want 200", code)
+	}
+	data, err := json.Marshal(ItemEvent{ThumbURL: "/thumbs?path=x"})
+	if err != nil || !strings.Contains(string(data), `"thumbUrl":"/thumbs?path=x"`) {
+		t.Errorf("ItemEvent JSON %s (%v), want a thumbUrl field", data, err)
 	}
 }
 

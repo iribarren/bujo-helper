@@ -41,6 +41,8 @@ interface ItemEvent {
     // only the English error says.
     code: '' | 'not_found' | 'cancelled' | 'empty_title' | 'no_providers';
     error: string;
+    // The saved cover's thumbnail (Go: gallery.URL) for an ok item.
+    thumbUrl?: string;
 }
 
 // Payload of the "job:done" event (Go: DoneEvent).
@@ -105,11 +107,12 @@ const KEY_TIPS: Record<string, KeyTip> = {
     },
 };
 
-const STATUS_ICONS: Record<string, string> = {
-    pending: '⏳',
-    ok: '✔',
-    failed: '✖',
-    cancelled: '⊘',
+// The sticker class of a result row, by item status.
+const STICKERS: Record<string, string> = {
+    pending: 'sticker-busy',
+    ok: 'sticker-ok',
+    failed: 'sticker-failed',
+    cancelled: 'sticker-stopped',
 };
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -136,7 +139,7 @@ initTooltips(document);
 
 const ui = {
     // The media type radio group; the user's choice calls updateMediaType.
-    mediaType: initRadioGroup(byId<HTMLDivElement>('media-type'), () => updateMediaType()),
+    mediaType: initRadioGroup(byId<HTMLDivElement>('media-type'), () => updateMediaType(), {radioClass: 'chip'}),
     settingsOpen: byId<HTMLButtonElement>('settings-open'),
     keyTip: byId<HTMLParagraphElement>('key-tip'),
     keyTipSettings: byId<HTMLButtonElement>('key-tip-settings'),
@@ -148,13 +151,17 @@ const ui = {
     sampleCsv: byId<HTMLButtonElement>('sample-csv'),
     sampleStatus: byId<HTMLSpanElement>('sample-status'),
     count: byId<HTMLSpanElement>('count'),
+    listFormat: byId<HTMLSpanElement>('list-format'),
     items: byId<HTMLTextAreaElement>('items'),
     outputDir: byId<HTMLInputElement>('output-dir'),
     browse: byId<HTMLButtonElement>('browse'),
     country: byId<HTMLInputElement>('country'),
     start: byId<HTMLButtonElement>('start'),
+    startLabel: byId<HTMLSpanElement>('start-label'),
     cancel: byId<HTMLButtonElement>('cancel'),
     progressBar: byId<HTMLDivElement>('progress-bar'),
+    // The progressbar role holder around the bar.
+    progress: byId<HTMLDivElement>('progress-bar').parentElement as HTMLDivElement,
     progressText: byId<HTMLSpanElement>('progress-text'),
     results: byId<HTMLUListElement>('results'),
     summary: byId<HTMLSpanElement>('summary'),
@@ -240,7 +247,10 @@ function countItems(text: string): number {
 // --- rendering -------------------------------------------------------------
 
 function updateCount() {
-    ui.count.textContent = tn('download.items', countItems(ui.items.value));
+    const n = countItems(ui.items.value);
+    ui.count.textContent = tn('download.items', n);
+    // "Download 3 covers", or "Download covers" for an empty list.
+    ui.startLabel.textContent = n > 0 ? tn('download.startN', n) : t('download.start');
 }
 
 function currentMediaType(): main.MediaTypeInfo | undefined {
@@ -259,6 +269,14 @@ function creatorLabel(): string {
 function hasCreator(): boolean {
     const type = currentMediaType();
     return !type || (type.creatorLabel ?? '').trim() !== '';
+}
+
+// updateFormat says how to write a line under the list, e.g. "One per
+// line: Title, Author", the format in bold.
+function updateFormat() {
+    const format = hasCreator() ? t('download.formatCreator', {creator: creatorLabel()}) : t('download.formatName');
+    const [before, after = ''] = t('download.formatHint').split('{format}');
+    ui.listFormat.replaceChildren(before, el('strong', '', format), after);
 }
 
 function updatePlaceholder() {
@@ -328,6 +346,7 @@ function updateMediaType() {
     updateSources();
     updateBGGLogo();
     updatePlaceholder();
+    updateFormat();
     updateKeyTip();
     updateSampleButton();
     hideSampleStatus();
@@ -341,6 +360,8 @@ function fillMediaTypes() {
     ui.mediaType.replaceOptions(visibleItems(view, 'media', mediaTypes).map((type) => ({
         value: type.id,
         label: label('media', type.id, type.label),
+        // icons.ts names an icon after each media type id.
+        icon: isIconName(type.id) ? icon(type.id, 18) : undefined,
     })));
     ui.mediaType.value = chooseShown(view, 'media', mediaTypes, [kept]);
 }
@@ -382,7 +403,9 @@ function showRateLimit(ev: RateLimitEvent) {
 function updateProgress() {
     const pct = total > 0 ? (finished / total) * 100 : 0;
     ui.progressBar.style.width = `${pct}%`;
-    ui.progressText.textContent = `${finished} / ${total}`;
+    ui.progressText.textContent = t('download.progress', {done: finished, total});
+    ui.progress.setAttribute('aria-valuenow', String(finished));
+    ui.progress.setAttribute('aria-valuemax', String(total));
 }
 
 function setRunning(on: boolean) {
@@ -411,34 +434,90 @@ function failureText(ev: ItemEvent): string {
     return ev.error || statusText(ev.status);
 }
 
+// renderSticker shows a row's status as a sticker: Searching… (pending),
+// Saved, No match or Failed, Stopped. Its aria-label stays the status name.
+function renderSticker(row: HTMLLIElement, status: string, code = '') {
+    const sticker = row.querySelector<HTMLElement>('.status')!;
+    sticker.className = `status sticker ${STICKERS[status] ?? 'sticker-stopped'}`;
+    sticker.setAttribute('aria-label', statusText(status));
+    const key = status === 'failed' && code === 'not_found' ? 'sticker.not_found' : `sticker.${status}`;
+    sticker.replaceChildren(has(key) ? t(key) : statusText(status));
+    if (status === 'ok') sticker.prepend(icon('check', 14));
+    if (status === 'pending') {
+        const dots = el('span', 'busy-dots');
+        dots.setAttribute('aria-hidden', 'true');
+        dots.append(el('span', '', '.'), el('span', '', '.'), el('span', '', '.'));
+        sticker.append(dots);
+    }
+}
+
+// renderPending shows a row waiting for its result: the item's creator (or
+// "Waiting…") and the Searching sticker.
+function renderPending(row: HTMLLIElement) {
+    row.querySelector('.result-detail')!.textContent = row.dataset.creator || t('download.waiting');
+    renderSticker(row, 'pending');
+}
+
 function renderRows(views: main.ItemView[]) {
     ui.results.replaceChildren();
     rows = new Map();
     results = new Map();
     for (const v of views) {
         const row = el('li', 'result pending');
-        const icon = el('span', 'status', STATUS_ICONS.pending);
-        icon.setAttribute('aria-label', statusText('pending'));
+        row.dataset.creator = v.creator ?? '';
+        // The cover slot: empty paper until the cover is saved.
+        const thumb = el('div', 'result-thumb');
+        thumb.setAttribute('aria-hidden', 'true');
         const body = el('div', 'result-body');
-        body.append(
-            el('div', 'result-title', v.creator ? `${v.title} — ${v.creator}` : v.title),
-            el('div', 'result-detail', t('download.waiting')),
-        );
-        row.append(icon, body);
+        body.append(el('div', 'result-title', v.title), el('div', 'result-detail'));
+        row.append(thumb, body, el('span', 'status'));
+        renderPending(row);
         ui.results.append(row);
         rows.set(v.index, row);
     }
 }
 
+// renderThumb fills a row's cover slot: the saved cover's thumbnail for an
+// ok item (the paper slot again if it cannot load), a dashed slot with a
+// search icon for a failed one, and the empty paper slot otherwise.
+function renderThumb(row: HTMLLIElement, ev: ItemEvent) {
+    const slot = row.querySelector<HTMLElement>('.result-thumb')!;
+    const failed = ev.status === 'failed';
+    slot.className = failed ? 'result-thumb missing' : 'result-thumb';
+    if (failed) {
+        if (!slot.querySelector('.icon')) slot.replaceChildren(icon('search', 18));
+        return;
+    }
+    const url = ev.status === 'ok' ? ev.thumbUrl ?? '' : '';
+    // A thumbnail that failed to load is not asked for again.
+    if (!url || slot.dataset.broken === url) {
+        slot.replaceChildren();
+        return;
+    }
+    if (slot.querySelector('img')?.getAttribute('src') === url) return;
+    const img = el('img');
+    img.alt = '';
+    img.setAttribute('loading', 'lazy');
+    img.setAttribute('decoding', 'async');
+    img.addEventListener('error', () => {
+        slot.dataset.broken = url;
+        img.remove();
+    });
+    img.setAttribute('src', url);
+    slot.replaceChildren(img);
+}
+
 // renderResult shows a finished item in its row.
 function renderResult(row: HTMLLIElement, ev: ItemEvent) {
     row.className = `result ${ev.status}`;
-    const icon = row.querySelector('.status')!;
-    icon.textContent = STATUS_ICONS[ev.status] ?? '?';
-    icon.setAttribute('aria-label', statusText(ev.status));
+    renderSticker(row, ev.status, ev.code);
+    renderThumb(row, ev);
     const detail = row.querySelector<HTMLElement>('.result-detail')!;
     if (ev.status === 'ok') {
-        detail.textContent = `${baseName(ev.path)} · ${ev.source}`;
+        // "Frank Herbert · from Apple Books"; the file and the match in
+        // the tooltip.
+        const from = ev.source ? t('download.from', {source: ev.source}) : '';
+        detail.textContent = [ev.creator, from].filter(Boolean).join(' · ') || baseName(ev.path);
         detail.title = ev.matched ? `${t('download.matched', {matched: ev.matched})}\n${ev.path}` : ev.path;
     } else {
         detail.textContent = failureText(ev);
@@ -612,18 +691,16 @@ function relabel() {
     fillMediaTypes();
     updateSources();
     updatePlaceholder();
+    updateFormat();
     updateKeyTip();
     updateSampleButton();
     renderSampleStatus();
     updateCount();
+    updateProgress();
     for (const [index, row] of rows) {
         const ev = results.get(index);
-        if (ev) {
-            renderResult(row, ev);
-        } else {
-            row.querySelector('.status')!.setAttribute('aria-label', statusText('pending'));
-            row.querySelector('.result-detail')!.textContent = t('download.waiting');
-        }
+        if (ev) renderResult(row, ev);
+        else renderPending(row);
     }
     if (lastDone) renderSummary(lastDone);
 }

@@ -84,3 +84,83 @@ func TestThumbsRefuseHugeHeaders(t *testing.T) {
 		t.Errorf("makeThumb error %v, want %q", err, want)
 	}
 }
+
+// Downloaded covers are allowed one path at a time, on top of the Print
+// gallery's listings: neither drops the other's paths, and a file in the
+// same folder that nobody allowed stays refused.
+func TestThumbsAllowPathsKeepsTheGalleryPaths(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	listed := writeImage(t, dir, "listed.png", 20, 30)
+	covers, err := List(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	downloaded := writeImage(t, dir, "downloaded.jpg", 20, 30)
+	other := writeImage(t, dir, "other.jpg", 20, 30)
+
+	th := NewThumbs()
+	th.Allow(covers)
+	th.AllowPaths(downloaded)
+	th.Allow(nil)
+	for path, want := range map[string]int{listed: http.StatusOK, downloaded: http.StatusOK, other: http.StatusNotFound} {
+		if rec := get(th, path); rec.Code != want {
+			t.Errorf("%s: status %d, want %d", filepath.Base(path), rec.Code, want)
+		}
+	}
+	th.AllowPaths("")
+	if rec := get(th, ""); rec.Code != http.StatusNotFound {
+		t.Errorf("empty path: status %d, want 404", rec.Code)
+	}
+}
+
+// AllowPaths keeps only the most recent paths: the oldest leave the set
+// (and the cache) once the bound is reached, and allowing a path again makes
+// it the newest. Gallery paths do not count towards the bound.
+func TestThumbsAllowPathsIsBounded(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	listed := writeImage(t, dir, "listed.png", 20, 30)
+	covers, err := List(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, name := range []string{"a.jpg", "b.jpg", "c.jpg", "d.jpg"} {
+		paths = append(paths, writeImage(t, dir, name, 20, 30))
+	}
+
+	th := NewThumbs()
+	if th.maxRecent != defaultMaxRecent || defaultMaxRecent != 500 {
+		t.Errorf("default bound %d (%d), want 500", th.maxRecent, defaultMaxRecent)
+	}
+	th.maxRecent = 3
+	th.Allow(covers)
+	th.AllowPaths(paths[0], paths[1], paths[2])
+	if rec := get(th, paths[0]); rec.Code != http.StatusOK {
+		t.Fatalf("a.jpg before the bound: status %d", rec.Code)
+	}
+	th.AllowPaths(paths[0]) // a is the newest again; b is now the oldest
+	th.AllowPaths(paths[3]) // b leaves
+	want := map[string]int{listed: http.StatusOK, paths[0]: http.StatusOK, paths[1]: http.StatusNotFound, paths[2]: http.StatusOK, paths[3]: http.StatusOK}
+	for path, code := range want {
+		if rec := get(th, path); rec.Code != code {
+			t.Errorf("%s: status %d, want %d", filepath.Base(path), rec.Code, code)
+		}
+	}
+	th.AllowPaths(paths[1]) // c leaves
+	th.AllowPaths(paths[2]) // and a, whose thumbnail is dropped
+	th.mu.Lock()
+	_, cached := th.cache[paths[0]]
+	n := len(th.recent)
+	th.mu.Unlock()
+	if cached {
+		t.Error("a.jpg is still cached after leaving the set")
+	}
+	if n != 3 {
+		t.Errorf("%d recent paths, want 3", n)
+	}
+	if rec := get(th, listed); rec.Code != http.StatusOK {
+		t.Errorf("listed.png: status %d, want 200 (gallery paths stay)", rec.Code)
+	}
+}

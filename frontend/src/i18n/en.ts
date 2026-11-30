@@ -31,6 +31,10 @@ export const en = {
     'tip.bgg': 'Tip: add a BoardGameGeek token in {settings} to download board game box art; this build has none built in.',
 
     // Download tab.
+    // The three input steps.
+    'download.stepCollect': 'What are you collecting?',
+    'download.stepList': 'Write your list',
+    'download.stepWhere': 'Where should they go?',
     'download.import': 'Import CSV…',
     'download.items_one': '{n} item',
     'download.items_other': '{n} items',
@@ -41,16 +45,33 @@ export const en = {
     'download.placeholderName': 'Name\nOne per line',
     'download.placeholderNameExample': 'Name\nOne per line, e.g.\n{example}',
     'download.creator': 'Creator',
+    // Under the list: "One per line: Title, Author" ({format} is bold).
+    'download.formatHint': 'One per line: {format}',
+    'download.formatCreator': 'Title, {creator}',
+    'download.formatName': 'Name',
+    'download.folder': 'Folder',
+    'download.change': 'Change…',
+    'download.editionCountry': 'Edition country',
     'download.outputFolder': 'Output folder',
     'download.browse': 'Browse…',
     'download.country': 'Country',
     'download.countryTitle': 'Two-letter store country code, e.g. es, us, gb, de. Covers of local editions are preferred.',
     'download.start': 'Download covers',
     'download.startTitle': 'Start downloading',
+    // The start button for {n} items; download.start when there are none.
+    'download.startN_one': 'Download {n} cover',
+    'download.startN_other': 'Download {n} covers',
+    'download.neverOverwrite': 'Existing files are never overwritten.',
     'download.cancel': 'Cancel',
     'download.openFolder': 'Open folder',
-'download.printThese': 'Print these covers',
-'download.sources': 'Sources tried in order: {sources}',
+    'download.printThese': 'Print these covers',
+    'download.sources': 'Looks in {sources}, in that order.',
+    // The results card.
+    'download.haul': 'Your haul',
+    'download.progress': '{done} of {total} done',
+    'download.progressLabel': 'Download progress',
+    // A saved cover's source, after its creator: "Frank Herbert · from Apple Books".
+    'download.from': 'from {source}',
     'download.waiting': 'Waiting…',
     'download.matched': 'Matched: {matched}',
     'download.rateLimit': 'Waiting {seconds}s — rate limit at {host}',
@@ -74,10 +95,16 @@ export const en = {
     'status.ok': 'downloaded',
     'status.failed': 'failed',
     'status.cancelled': 'cancelled',
-    'status.code.not_found': 'Not found',
+    'status.code.not_found': 'No match yet. Check the spelling.',
     'status.code.cancelled': 'Cancelled',
     'status.code.empty_title': 'Empty title',
     'status.code.no_providers': 'No sources for this media type',
+    // The sticker of a result row, by status ("not_found": failed with that code).
+    'sticker.pending': 'Searching',
+    'sticker.ok': 'Saved',
+    'sticker.failed': 'Failed',
+    'sticker.not_found': 'No match',
+    'sticker.cancelled': 'Stopped',
 
     // Media types (Go: catalog), by ID.
     'media.books': 'Books',

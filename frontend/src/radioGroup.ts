@@ -11,6 +11,14 @@ export interface RadioOption {
     // A CSS colour: the radio shows a dot of it instead of the label, which
     // becomes its accessible name.
     swatch?: string;
+    // An icon (e.g. icons.ts icon()) drawn before the label, hidden from
+    // screen readers: the label stays the radio's name.
+    icon?: Element;
+}
+
+export interface RadioGroupOptions {
+    // Classes added to every radio after "radio-button", e.g. "chip".
+    radioClass?: string;
 }
 
 export interface RadioGroup {
@@ -35,7 +43,8 @@ const KEYS: Record<string, (i: number, n: number) => number> = {
 
 // initRadioGroup renders radios into container; onChange is called when the
 // user checks another radio.
-export function initRadioGroup(container: HTMLElement, onChange: () => void): RadioGroup {
+export function initRadioGroup(container: HTMLElement, onChange: () => void,
+    groupOptions: RadioGroupOptions = {}): RadioGroup {
     let radios: HTMLButtonElement[] = [];
     let value = '';
     let disabled = false;
@@ -65,10 +74,15 @@ export function initRadioGroup(container: HTMLElement, onChange: () => void): Ra
         radios = options.map((option, i) => {
             const radio = document.createElement('button');
             radio.type = 'button';
-            radio.className = 'radio-button';
+            radio.className = groupOptions.radioClass ? `radio-button ${groupOptions.radioClass}` : 'radio-button';
             radio.setAttribute('role', 'radio');
             radio.dataset.value = option.value;
-            if (option.swatch === undefined) {
+            if (option.swatch === undefined && option.icon) {
+                option.icon.setAttribute('aria-hidden', 'true');
+                const text = document.createElement('span');
+                text.textContent = option.label;
+                radio.append(option.icon, text);
+            } else if (option.swatch === undefined) {
                 radio.textContent = option.label;
             } else {
                 radio.classList.add('swatch-button');

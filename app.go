@@ -99,6 +99,8 @@ type ItemEvent struct {
 	// "no_providers".
 	Error string `json:"error"`
 	Code  string `json:"code"`
+	// ThumbURL is the thumbnail of a saved cover (status "ok"), "" otherwise.
+	ThumbURL string `json:"thumbUrl"`
 }
 
 // DoneEvent is the payload of EventDone. Error is set when the job could
@@ -703,16 +705,24 @@ func (a *App) Start(req StartRequest) ([]ItemView, error) {
 
 func (a *App) run(ctx context.Context, req downloader.Request) {
 	sum, err := a.downloader.Run(ctx, req, func(r downloader.ItemResult) {
+		thumbURL := ""
+		if r.Status == downloader.StatusOK && r.Path != "" {
+			// The results list shows the saved cover; the gallery's
+			// allowed paths stay.
+			a.thumbs.AllowPaths(r.Path)
+			thumbURL = gallery.URL(r.Path)
+		}
 		a.send(EventItem, ItemEvent{
-			Index:   r.Index,
-			Title:   r.Item.Title,
-			Creator: r.Item.Creator,
-			Status:  r.Status,
-			Path:    r.Path,
-			Source:  r.Source,
-			Matched: r.Matched,
-			Error:   r.Error,
-			Code:    downloader.Code(r.Err),
+			Index:    r.Index,
+			Title:    r.Item.Title,
+			Creator:  r.Item.Creator,
+			Status:   r.Status,
+			Path:     r.Path,
+			Source:   r.Source,
+			Matched:  r.Matched,
+			Error:    r.Error,
+			Code:     downloader.Code(r.Err),
+			ThumbURL: thumbURL,
 		})
 	})
 	done := DoneEvent{OK: sum.OK, Failed: sum.Failed, Cancelled: sum.Cancelled}

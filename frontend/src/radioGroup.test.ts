@@ -131,4 +131,35 @@ describe('initRadioGroup', () => {
         expect(radio('books').hasAttribute('aria-label')).toBe(false);
         expect(radio('books').children).toHaveLength(0);
     });
+
+    it("shows an option's icon before its label, named by the label alone", () => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        group.replaceOptions([
+            {value: 'books', label: 'Books', icon: svg},
+            {value: 'other', label: 'Other'},
+        ]);
+        const books = radio('books');
+        expect(books.firstElementChild).toBe(svg);
+        expect(svg.getAttribute('aria-hidden')).toBe('true');
+        expect(books.querySelector('span')?.textContent).toBe('Books');
+        expect(books.textContent).toBe('Books');
+        expect(books.hasAttribute('aria-label')).toBe(false);
+        expect(books.title).toBe('Books');
+        expect(radio('other').children).toHaveLength(0);
+        // The keyboard still moves between icon radios.
+        key('books', 'ArrowRight');
+        expect(group.value).toBe('other');
+    });
+});
+
+describe('radio class', () => {
+    it('gives every radio the class, e.g. chip, keeping radio-button', () => {
+        document.body.innerHTML = '<div id="chips" role="radiogroup"></div>';
+        const chips = document.getElementById('chips') as HTMLDivElement;
+        const chipGroup = initRadioGroup(chips, () => undefined, {radioClass: 'chip'});
+        chipGroup.replaceOptions(OPTIONS);
+        for (const node of Array.from(chips.querySelectorAll('[role="radio"]'))) {
+            expect(node.className).toBe('radio-button chip');
+        }
+    });
 });
