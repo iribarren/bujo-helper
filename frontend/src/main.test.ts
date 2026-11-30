@@ -3,13 +3,14 @@ import {resolve} from 'node:path';
 
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
-import {ChooseFolder, ExportPage, FirstRun, GetSettings, ListCovers, Start} from '../wailsjs/go/main/App';
+import {ChooseFolder, ExportPage, FirstRun, GetSettings, ListCovers, OpenFolder, Start} from '../wailsjs/go/main/App';
 import {main} from '../wailsjs/go/models';
 import {BrowserOpenURL, EventsOn} from '../wailsjs/runtime/runtime';
 import {has} from './i18n';
 import {en} from './i18n/en';
 import {es} from './i18n/es';
 import {useLanguage} from './language';
+import {clearToasts} from './toast';
 
 // main.ts wires the whole page when imported, so these tests load the real
 // markup, stub the Go bindings and the Wails runtime, and drive the page
@@ -1027,6 +1028,79 @@ describe('download results', () => {
         expect(el('open-folder').querySelector(':scope > svg.icon')).not.toBeNull();
         expect(el('open-folder').textContent).toBe('Open folder');
         expect(el('print-these').classList.contains('soft')).toBe(true);
+    });
+});
+
+describe('done toast', () => {
+    afterEach(async () => {
+        clearToasts();
+        await useLanguage('en');
+        await resetFolders();
+    });
+
+    const toastTexts = () => Array.from(document.querySelectorAll('.toast'), (toast) => ({
+        tone: toast.className,
+        message: toast.querySelector('.toast-message')?.textContent,
+        detail: toast.querySelector('.toast-detail')?.textContent ?? null,
+        actions: Array.from(toast.querySelectorAll('.toast-action'), (b) => b.textContent),
+    }));
+
+    async function run(folder: string, done: Record<string, number>) {
+        clearToasts();
+        el<HTMLInputElement>('output-dir').value = folder;
+        el<HTMLTextAreaElement>('items').value = 'Dune, Frank Herbert';
+        vi.mocked(Start).mockResolvedValueOnce([new main.ItemView({index: 0, title: 'Dune', creator: 'Frank Herbert'})]);
+        el('start').click();
+        await vi.waitFor(() => expect(el('cancel').hidden).toBe(false));
+        handler('job:done')(done);
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+    }
+
+    it('say how many covers were saved and where, with Open folder', async () => {
+        await run('/home/me/Books 2026/', {ok: 12, failed: 1, cancelled: 0});
+        expect(toastTexts()).toEqual([{
+            tone: 'toast toast-ok', message: '12 covers saved', detail: 'to Books 2026 · 1 had no match', actions: ['Open folder'],
+        }]);
+        // The summary stays.
+        expect(el('summary').textContent).toBe('12 downloaded, 1 failed');
+        vi.mocked(OpenFolder).mockClear();
+        document.querySelector<HTMLButtonElement>('.toast-action')?.click();
+        expect(OpenFolder).toHaveBeenCalledWith('/home/me/Books 2026/');
+        expect(document.querySelector('.toast')).toBeNull();
+    });
+
+    it('pluralise, and leave out the parts that are zero', async () => {
+        await run('/covers', {ok: 1, failed: 0, cancelled: 0});
+        expect(toastTexts()).toEqual([{tone: 'toast toast-ok', message: '1 cover saved', detail: 'to covers', actions: ['Open folder']}]);
+        await run('', {ok: 2, failed: 0, cancelled: 0});
+        expect(toastTexts()[0].detail).toBeNull();
+    });
+
+    it('offer no Open folder when nothing was saved', async () => {
+        await run('/covers', {ok: 0, failed: 2, cancelled: 0});
+        expect(toastTexts()).toEqual([{tone: 'toast toast-info', message: '0 covers saved', detail: 'to covers · 2 had no match', actions: []}]);
+    });
+
+    it('say a stopped download stopped', async () => {
+        await run('/covers', {ok: 3, failed: 1, cancelled: 4});
+        expect(toastTexts()).toEqual([{
+            tone: 'toast toast-info', message: 'Stopped: 3 covers saved', detail: 'to covers · 1 had no match · 4 not searched', actions: ['Open folder'],
+        }]);
+    });
+
+    it('speak the current language', async () => {
+        await useLanguage('es');
+        await run('/covers', {ok: 1, failed: 2, cancelled: 1});
+        expect(toastTexts()[0].message).toBe(es['toast.stopped_one'].replace('{n}', '1'));
+        expect(toastTexts()[0].detail).toBe(`${es['toast.to'].replace('{folder}', 'covers')} · 2 ${es['toast.noMatch_other'].replace('{n} ', '')} · 1 ${es['toast.notSearched_one'].replace('{n} ', '')}`);
+        expect(toastTexts()[0].actions).toEqual([es['download.openFolder']]);
+    });
+
+    it('do not show when the download could not run', async () => {
+        await run('/covers', {ok: 0, failed: 0, cancelled: 0, error: 'boom'} as unknown as Record<string, number>);
+        expect(document.querySelector('.toast')).toBeNull();
+        expect(el('banner').hidden).toBe(false);
+        el('banner-close').click();
     });
 });
 

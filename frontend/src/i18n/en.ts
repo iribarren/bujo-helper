@@ -90,6 +90,18 @@ export const en = {
     'download.errImport': 'Could not import CSV: {error}',
     'download.errSample': 'Could not save the sample CSV: {error}',
 
+    // The toast after a download: "12 covers saved", "to Books 2026 ·
+    // 1 had no match".
+    'toast.saved_one': '{n} cover saved',
+    'toast.saved_other': '{n} covers saved',
+    'toast.stopped_one': 'Stopped: {n} cover saved',
+    'toast.stopped_other': 'Stopped: {n} covers saved',
+    'toast.to': 'to {folder}',
+    'toast.noMatch_one': '{n} had no match',
+    'toast.noMatch_other': '{n} had no match',
+    'toast.notSearched_one': '{n} not searched',
+    'toast.notSearched_other': '{n} not searched',
+
     // Per-item status: icon labels and reasons by code (Go: ItemEvent.Code).
     'status.pending': 'pending',
     'status.ok': 'downloaded',

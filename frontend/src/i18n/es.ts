@@ -78,6 +78,16 @@ export const es: Messages = {
     'download.errImport': 'No se ha podido importar el CSV: {error}',
     'download.errSample': 'No se ha podido guardar el CSV de ejemplo: {error}',
 
+    'toast.saved_one': '{n} portada guardada',
+    'toast.saved_other': '{n} portadas guardadas',
+    'toast.stopped_one': 'Detenida: {n} portada guardada',
+    'toast.stopped_other': 'Detenida: {n} portadas guardadas',
+    'toast.to': 'en {folder}',
+    'toast.noMatch_one': '{n} sin resultado',
+    'toast.noMatch_other': '{n} sin resultado',
+    'toast.notSearched_one': '{n} sin buscar',
+    'toast.notSearched_other': '{n} sin buscar',
+
     // Per-item status: icon labels and reasons by code (Go: ItemEvent.Code).
     'status.pending': 'pendiente',
     'status.ok': 'descargada',

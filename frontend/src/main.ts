@@ -24,6 +24,7 @@ import {initRadioGroup} from './radioGroup';
 import {initBGGLogo, initSettings, type SettingsDialog} from './settings';
 import {initTabs} from './tabs';
 import {applyTheme} from './theme';
+import {showToast} from './toast';
 import {addInfoDots, initTooltips} from './tooltip';
 import {chooseShown, hiddenSections, visibleItems, type View} from './view';
 
@@ -550,6 +551,27 @@ function renderSummary(done: DoneEvent) {
         : t('download.summary', {downloaded, failed});
 }
 
+// showDoneToast says how the download went: "12 covers saved" (or
+// "Stopped: …"), "to Books 2026 · 1 had no match · 2 not searched" without
+// the parts that are zero, and Open folder once a cover was saved.
+function showDoneToast(done: DoneEvent) {
+    const stopped = done.cancelled > 0;
+    const path = jobFolder || ui.outputDir.value;
+    const folder = baseName(path.replace(/[\\/]+$/, ''));
+    const detail = [
+        folder ? t('toast.to', {folder}) : '',
+        done.failed > 0 ? tn('toast.noMatch', done.failed) : '',
+        stopped ? tn('toast.notSearched', done.cancelled) : '',
+    ].filter(Boolean).join(' · ');
+    showToast({
+        message: tn(stopped ? 'toast.stopped' : 'toast.saved', done.ok),
+        detail,
+        tone: done.ok > 0 && !stopped ? 'ok' : 'info',
+        // The folder of this download, even once another one started.
+        actions: done.ok > 0 ? [{label: t('download.openFolder'), run: () => openFolderAt(path)}] : [],
+    });
+}
+
 function finishJob(done: DoneEvent) {
     setRunning(false);
     hideRateLimit();
@@ -557,6 +579,7 @@ function finishJob(done: DoneEvent) {
     renderSummary(done);
     showFolderActions(true);
     if (done.error) showError(done.error);
+    else showDoneToast(done);
 }
 
 // --- actions ---------------------------------------------------------------
@@ -677,12 +700,16 @@ async function browseFolder() {
     }
 }
 
-async function openFolder() {
+async function openFolderAt(path: string) {
     try {
-        await OpenFolder(jobFolder || ui.outputDir.value);
+        await OpenFolder(path);
     } catch (err) {
         showError(errorText(err));
     }
+}
+
+function openFolder() {
+    return openFolderAt(jobFolder || ui.outputDir.value);
 }
 
 // relabel shows the Download tab's dynamic text in the current language,
