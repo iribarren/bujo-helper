@@ -13,6 +13,9 @@ export const es: Messages = {
     'app.tabPrint': 'Imprimir portadas',
     'app.tabPages': 'Crear páginas',
     'app.dismiss': 'Cerrar',
+    'app.settingsTip': 'Ajustes: tema, idioma, claves de API y qué se muestra',
+    'app.tourTip': 'Visita rápida: un paseo de 30 segundos por la app',
+    'app.infoAbout': 'Acerca de «{label}»',
 
     // Key tip above the list: one sentence per provider, with the Settings
     // button where {settings} is.
@@ -36,6 +39,7 @@ export const es: Messages = {
     'download.country': 'País',
     'download.countryTitle': 'Código de dos letras del país de la tienda, p. ej. es, us, gb, de. Se prefieren las portadas de las ediciones locales.',
     'download.start': 'Descargar portadas',
+    'download.startTitle': 'Empezar a descargar',
     'download.cancel': 'Cancelar',
     'download.openFolder': 'Abrir carpeta',
 'download.printThese': 'Imprimir estas portadas',

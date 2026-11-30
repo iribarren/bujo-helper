@@ -584,3 +584,39 @@ describe('habit tracker form', () => {
         expect(q('#test-habits-month').querySelector('option')?.textContent).toBe('Enero');
     });
 });
+
+describe('hint info dots', () => {
+    // dotOf is the info dot beside the caption of the control with id.
+    function dotOf(id: string): HTMLButtonElement | null {
+        const control = q(`#${id}`);
+        const caption = document.getElementById(control.getAttribute('aria-labelledby') ?? '');
+        const dot = caption?.nextElementSibling;
+        return dot instanceof HTMLButtonElement && dot.classList.contains('info-dot') ? dot : null;
+    }
+
+    it('sit beside the captions of the options with hints, carrying the hint', () => {
+        moonForm();
+        for (const id of ['test-moon-layout', 'test-moon-hemisphere']) {
+            const dot = dotOf(id);
+            expect(dot, id).not.toBeNull();
+            expect(dot?.title, id).toBe(q(`#${id}`).title);
+        }
+        expect(dotOf('test-moon-layout')?.getAttribute('aria-label')).toBe('About Layout');
+
+        box = document.createElement('div');
+        document.body.replaceChildren(box);
+        built.push(pageForms.map(box, 'test-map', parseDefaults('{"region":"world","countries":[],"colour":"teal","list":true}'), () => {}));
+        expect(dotOf('test-map-region')?.title).toBe(q('#test-map-region').title);
+        expect(dotOf('test-map-colour')?.title).toBe(q('#test-map-colour').title);
+        expect(q<HTMLLabelElement>('#test-map-region').closest('label')?.htmlFor).toBe('test-map-region');
+    });
+
+    it('follow the language', () => {
+        moonForm();
+        setLang('es');
+        applyDom(document);
+        expect(dotOf('test-moon-layout')?.title).toBe(q('#test-moon-layout').title);
+        setLang('en');
+        applyDom(document);
+    });
+});

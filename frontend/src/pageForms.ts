@@ -11,6 +11,7 @@ import {formatQuoteLine, quoteLines, quoteSearch, type Quote} from './quotesForm
 import {plantEditor, plantList} from './plantsForm';
 import {initRadioGroup, type RadioGroup} from './radioGroup';
 import {recipeEditor, recipeList} from './recipesForm';
+import {addInfoDot} from './tooltip';
 
 export interface PageForm {
     // The kind's options, sent to Go as JSON.
@@ -38,8 +39,9 @@ const DEFAULT_DOT_SPACING = 5;
 
 // segmentedField appends a field of a caption and a segmented radio group,
 // labelled by the caption, to container: the group's ID is
-// "<idPrefix>-<name>", its caption and tooltip are message keys, and
-// onChange is called when the user checks another radio.
+// "<idPrefix>-<name>", its caption and tooltip are message keys (the
+// tooltip also shows on an info dot beside the caption), and onChange is
+// called when the user checks another radio.
 function segmentedField(
     container: HTMLElement,
     idPrefix: string,
@@ -58,6 +60,7 @@ function segmentedField(
     box.setAttribute('role', 'radiogroup');
     box.setAttribute('aria-labelledby', label.id);
     field.append(label, box);
+    addInfoDot(label, title);
     container.append(field);
     return initRadioGroup(box, onChange);
 }
@@ -341,7 +344,9 @@ const mapForm: PageFormBuilder = (container, idPrefix, defaults, onChange) => {
         option.value = value;
         return option;
     }));
-    regionField.append(translated(document.createElement('span'), 'pages.mapRegion'), region);
+    const regionCaption = translated(document.createElement('span'), 'pages.mapRegion');
+    regionField.append(regionCaption, region);
+    addInfoDot(regionCaption, 'pages.mapRegionTitle');
 
     const countriesField = document.createElement('div');
     countriesField.className = 'field map-countries-field';

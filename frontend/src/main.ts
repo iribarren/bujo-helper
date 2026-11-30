@@ -24,6 +24,7 @@ import {initRadioGroup} from './radioGroup';
 import {initBGGLogo, initSettings, type SettingsDialog} from './settings';
 import {initTabs} from './tabs';
 import {applyTheme} from './theme';
+import {addInfoDots, initTooltips} from './tooltip';
 import {chooseShown, hiddenSections, visibleItems, type View} from './view';
 
 // Payload of the "job:item" event (Go: ItemEvent).
@@ -128,6 +129,10 @@ function drawIcons(root: ParentNode) {
 }
 
 drawIcons(document);
+// The custom tooltip of every title, data-tooltip and data-shortcut, and the
+// info dots of the markup's data-info captions (the tabs add their own).
+addInfoDots(document);
+initTooltips(document);
 
 const ui = {
     // The media type radio group; the user's choice calls updateMediaType.

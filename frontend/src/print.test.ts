@@ -315,6 +315,19 @@ describe('Print covers tab', () => {
         });
     });
 
+    describe('hint info dots', () => {
+        it('sit beside the Paper and Cut captions, carrying their hints', () => {
+            for (const id of ['print-paper', 'print-cut']) {
+                const control = el(id);
+                const caption = document.getElementById(control.getAttribute('aria-labelledby') ?? '');
+                const dot = caption?.nextElementSibling;
+                expect(dot?.classList.contains('info-dot'), id).toBe(true);
+                expect((dot as HTMLElement).title, id).toBe(control.title);
+            }
+            expect(el<HTMLLabelElement>('print-cut-field').htmlFor).toBe('print-cut');
+        });
+    });
+
     describe('paper', () => {
         it('is a segmented group of the Go papers, the default checked', () => {
             const group = el('print-paper');

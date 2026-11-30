@@ -188,6 +188,18 @@
     --accent-line: #e2a7a4;
     --accent-tint: #fdf1ef;
     --accent-text: #ffffff;
+    /* The primary button: a deeper rose than --accent, so its white label
+       passes 4.5:1 (#B04E55: 5.2:1); --accent stays the decorative rose. */
+    --primary: #b04e55;
+    --primary-border: #96414a;
+    --primary-shadow: #7a343b;
+    --primary-text: #ffffff;
+    /* The tooltip: ink on paper turned around, so it flips with the theme
+       (a light bubble at night); its keycaps a step softer. */
+    --tooltip-bg: var(--text);
+    --tooltip-text: var(--surface);
+    --tooltip-kbd: var(--ink-soft);
+    --tooltip-shadow: 0 8px 20px rgba(61, 52, 69, 0.22);
     /* The other stationery colours: a fill, its soft variant, the text on
        the soft variant, and (butter, sage) a darker ink for icons. */
     --butter: #f6d88a;
@@ -271,6 +283,12 @@
     --accent-line: #8c5a60;
     --accent-tint: #3a2a32;
     --accent-text: #2a1e24;
+    /* Dark rose text on the light rose: 7.1:1. */
+    --primary: #e9969a;
+    --primary-border: #f0abae;
+    --primary-shadow: #b86e73;
+    --primary-text: #2a1e24;
+    --tooltip-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
     --butter: #e8c770;
     --butter-soft: #4a3f26;
     --butter-border: #6e5e34;
@@ -330,6 +348,12 @@
         --accent-line: #8c5a60;
         --accent-tint: #3a2a32;
         --accent-text: #2a1e24;
+        /* Dark rose text on the light rose: 7.1:1. */
+        --primary: #e9969a;
+        --primary-border: #f0abae;
+        --primary-shadow: #b86e73;
+        --primary-text: #2a1e24;
+        --tooltip-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
         --butter: #e8c770;
         --butter-soft: #4a3f26;
         --butter-border: #6e5e34;
@@ -470,14 +494,14 @@ button:not(.tab, .radio-button, .link-button, .icon-button, .pager-button, .font
 
 /* The next step, one per screen: rose, on a darker edge. */
 button.primary {
-    background: var(--accent);
-    border-color: var(--accent-hover);
-    color: var(--accent-text);
-    box-shadow: 0 3px 0 var(--accent-shadow);
+    background: var(--primary);
+    border-color: var(--primary-border);
+    color: var(--primary-text);
+    box-shadow: 0 3px 0 var(--primary-shadow);
 }
 
 button.primary:hover:not(:disabled) {
-    box-shadow: 0 5px 0 var(--accent-shadow);
+    box-shadow: 0 5px 0 var(--primary-shadow);
 }
 
 /* A friendly secondary action, e.g. "Print these". */
@@ -519,6 +543,14 @@ select:disabled,
 textarea:disabled {
     opacity: 0.55;
     cursor: default;
+}
+
+/* Disabled controls get no pointer events, so the pointer lands on their
+   parent and tooltip.ts still shows a disabled control's tip from there. */
+button:disabled,
+input:disabled,
+select:disabled {
+    pointer-events: none;
 }
 
 input,
@@ -623,6 +655,97 @@ input[readonly] {
 .info-dot:hover:not(:disabled) {
     border-color: var(--accent-line);
     color: var(--text);
+}
+
+/* The "?" is drawn here, so the label text around a dot stays its caption;
+   the dot's aria-label names it. */
+.info-dot:empty::before {
+    content: "?";
+}
+
+/* A field caption with an info dot after it. */
+.field-caption {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.field-caption .info-dot {
+    width: 20px;
+    height: 20px;
+    margin: -2px 0;
+    font-size: 11px;
+}
+
+/* --- tooltips --- */
+
+/* The one bubble of tooltip.ts, placed in viewport coordinates above (or,
+   with .below, under) the element; --tooltip-arrow is the element's centre
+   inside it. Hidden, it stays laid out so it can be measured. */
+.tooltip {
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: max-content;
+    max-width: 240px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--tooltip-bg);
+    color: var(--tooltip-text);
+    box-shadow: var(--tooltip-shadow);
+    font: 600 13px/1.45 var(--font);
+    text-align: left;
+    white-space: pre-line;
+    overflow-wrap: break-word;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s;
+}
+
+.tooltip.below {
+    transform: translateY(-4px);
+}
+
+.tooltip.show {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.tooltip::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: var(--tooltip-arrow, 50%);
+    margin-left: -6px;
+    border: 6px solid transparent;
+    border-top-color: var(--tooltip-bg);
+}
+
+.tooltip.below::after {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: var(--tooltip-bg);
+}
+
+/* A shortcut keycap, e.g. Ctrl, Enter. */
+.tooltip kbd {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--tooltip-kbd);
+    color: var(--tooltip-text);
+    font: 700 11px/1.45 var(--font);
+}
+
+.tooltip.shortcut-only kbd:first-of-type {
+    margin-left: 0;
 }
 
 /* A numbered step, e.g. "1 What are you collecting?". */
@@ -2408,11 +2531,18 @@ textarea {
     }
 }
 
-/* No lifts, tilts or blinking with reduced motion. */
+/* No lifts, tilts, slides or blinking with reduced motion. */
 @media (prefers-reduced-motion: reduce) {
     button,
-    .notebook-tabs .tab {
+    .notebook-tabs .tab,
+    .tooltip,
+    .tooltip.show {
         transition: none;
+    }
+
+    .tooltip,
+    .tooltip.below {
+        transform: none;
     }
 
     button:hover:not(:disabled),

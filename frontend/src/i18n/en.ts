@@ -18,6 +18,10 @@ export const en = {
     'app.tabPrint': 'Print covers',
     'app.tabPages': 'Make pages',
     'app.dismiss': 'Dismiss',
+    'app.settingsTip': "Settings: theme, language, API keys and what's shown",
+    'app.tourTip': 'Quick tour: a 30-second walk through the app',
+    // The name of a "?" info dot beside the label {label}.
+    'app.infoAbout': 'About {label}',
 
     // Key tip above the list: one sentence per provider, with the Settings
     // button where {settings} is.
@@ -42,6 +46,7 @@ export const en = {
     'download.country': 'Country',
     'download.countryTitle': 'Two-letter store country code, e.g. es, us, gb, de. Covers of local editions are preferred.',
     'download.start': 'Download covers',
+    'download.startTitle': 'Start downloading',
     'download.cancel': 'Cancel',
     'download.openFolder': 'Open folder',
 'download.printThese': 'Print these covers',

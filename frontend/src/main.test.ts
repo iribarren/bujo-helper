@@ -228,6 +228,15 @@ describe('header', () => {
         expect(hasIcon(el('tour-open'))).toBe(true);
     });
 
+    it('gives the header buttons translated tooltips', async () => {
+        expect(el('settings-open').title).toBe(en['app.settingsTip']);
+        expect(el('tour-open').title).toBe(en['app.tourTip']);
+        await useLanguage('es');
+        expect(el('settings-open').title).toBe(es['app.settingsTip']);
+        expect(el('tour-open').title).toBe(es['app.tourTip']);
+        await useLanguage('en');
+    });
+
     it('keeps the quick tour button hidden until the tour exists', () => {
         expect(el('tour-open').hidden).toBe(true);
     });
@@ -253,6 +262,41 @@ describe('header', () => {
         expect(en['about.uiFonts']).toContain('SIL Open Font License');
         await useLanguage('es');
         expect(el('settings-about').textContent).toContain(es['about.uiFonts']);
+    });
+});
+
+describe('tooltips', () => {
+    it('draw one custom bubble for the page', () => {
+        expect(document.querySelectorAll('[role="tooltip"]').length).toBe(1);
+    });
+
+    it('give every icon-only button of the page a tooltip', () => {
+        const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.icon-button, .pager-button'));
+        expect(buttons.length).toBeGreaterThanOrEqual(7);
+        for (const button of buttons) expect(button.title, button.id).not.toBe('');
+    });
+
+    it('give Download covers a hint and its Ctrl+Enter shortcut', async () => {
+        expect(el('start').title).toBe(en['download.startTitle']);
+        expect(el('start').dataset.shortcut).toBe('Ctrl+Enter');
+        await useLanguage('es');
+        expect(el('start').title).toBe(es['download.startTitle']);
+        await useLanguage('en');
+    });
+
+    it('put an info dot beside each hinted label of the markup', async () => {
+        for (const id of ['country', 'print-format', 'print-size', 'print-crop', 'print-media']) {
+            const control = el(id);
+            const dot = control.closest('label')?.querySelector<HTMLButtonElement>('.info-dot');
+            expect(dot, id).toBeTruthy();
+            expect(dot?.title, id).toBe(control.title);
+            expect(dot?.getAttribute('aria-label'), id).toMatch(/^About /);
+        }
+        await useLanguage('es');
+        const dot = el('country').closest('label')?.querySelector<HTMLButtonElement>('.info-dot');
+        expect(dot?.title).toBe(es['download.countryTitle']);
+        expect(dot?.getAttribute('aria-label')).toBe(es['app.infoAbout'].replace('{label}', es['download.country']));
+        await useLanguage('en');
     });
 });
 

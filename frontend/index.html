@@ -17,12 +17,13 @@
             </div>
         </div>
         <!-- Icon-only buttons: main.ts draws each data-icon; the quick tour
-             stays hidden until it exists. -->
+             stays hidden until it exists. Every title shows as the custom
+             tooltip (tooltip.ts); a data-info caption gets a "?" info dot. -->
         <div class="header-controls">
             <button id="tour-open" class="icon-button" type="button" data-icon="question" hidden
-                    aria-label="Take the quick tour" data-i18n-aria-label="app.tour"></button>
+                    aria-label="Take the quick tour" data-i18n-aria-label="app.tour" data-i18n-title="app.tourTip"></button>
             <button id="settings-open" class="icon-button" type="button" data-icon="sliders"
-                    aria-label="Settings" data-i18n-aria-label="app.settings" data-i18n-title="app.settings"></button>
+                    aria-label="Settings" data-i18n-aria-label="app.settings" data-i18n-title="app.settingsTip"></button>
         </div>
     </header>
 
@@ -41,7 +42,8 @@
 
     <div id="banner" class="banner" role="alert" hidden>
         <span id="banner-text"></span>
-        <button id="banner-close" class="icon-button" type="button" aria-label="Dismiss" data-i18n-aria-label="app.dismiss">×</button>
+        <button id="banner-close" class="icon-button" type="button" aria-label="Dismiss" data-i18n-aria-label="app.dismiss"
+                data-i18n-title="app.dismiss">×</button>
     </div>
 
     <div id="panel-download" class="panel split" role="tabpanel" aria-labelledby="tab-download">
@@ -76,14 +78,15 @@
                 </div>
             </div>
             <label class="field">
-                <span data-i18n="download.country">Country</span>
+                <span data-i18n="download.country" data-info="download.countryTitle">Country</span>
                 <input id="country" type="text" value="es" maxlength="2" size="3" autocomplete="off" spellcheck="false"
                        data-i18n-title="download.countryTitle"/>
             </label>
         </div>
 
         <div class="actions">
-            <button id="start" class="primary" type="button" title="Ctrl+Enter" data-i18n="download.start">Download covers</button>
+            <button id="start" class="primary" type="button" data-i18n="download.start"
+                    data-i18n-title="download.startTitle" data-shortcut="Ctrl+Enter">Download covers</button>
             <button id="cancel" type="button" hidden data-i18n="download.cancel">Cancel</button>
         </div>
     </section>
@@ -127,22 +130,22 @@
         <fieldset id="print-group-layout" class="group">
             <legend data-i18n="print.groupLayout">Layout</legend>
             <label class="field">
-                <span data-i18n="print.format">Format</span>
+                <span data-i18n="print.format" data-info="print.formatTitle">Format</span>
                 <select id="print-format"
                         data-i18n-title="print.formatTitle"></select>
             </label>
             <label id="print-size-field" class="field">
-                <span data-i18n="print.size">Cover size</span>
+                <span data-i18n="print.size" data-info="print.sizeTitle">Cover size</span>
                 <select id="print-size"
                         data-i18n-title="print.sizeTitle"></select>
             </label>
             <label id="print-crop-field" class="field">
-                <span data-i18n="print.crop">Crop to</span>
+                <span data-i18n="print.crop" data-info="print.cropTitle">Crop to</span>
                 <select id="print-crop"
                         data-i18n-title="print.cropTitle"></select>
             </label>
             <label id="print-media-field" class="field" hidden>
-                <span data-i18n="print.cardsFor">Cards for</span>
+                <span data-i18n="print.cardsFor" data-info="print.cardsForTitle">Cards for</span>
                 <select id="print-media"
                         data-i18n-title="print.cardsForTitle"></select>
             </label>
