@@ -69,8 +69,8 @@
                         data-i18n="download.stepList">Write your list</span></h2>
                 <div class="toolbar">
                     <button id="import" type="button" data-icon="upload"><span data-i18n="download.import">Import CSV…</span></button>
-                    <button id="sample-csv" class="link-button" type="button">Sample CSV</button>
-                    <span id="sample-status" class="muted" aria-live="polite"></span>
+                    <!-- Fills the list with the media type's samples (main.ts). -->
+                    <button id="try-example" class="dashed" type="button" data-i18n="download.tryExample" hidden>Try an example</button>
                 </div>
             </div>
             <!-- A lined notebook page: ruled lines and a rose margin (CSS). -->
@@ -79,7 +79,8 @@
                           data-i18n-aria-label="download.itemsLabel"></textarea>
             </div>
             <div class="list-foot">
-                <span id="list-format"></span>
+                <span class="list-help"><span id="list-format"></span><button id="sample-csv" class="link-button" type="button"
+                        data-i18n="sample.link">Sample CSV file</button><span id="sample-status" class="muted" aria-live="polite"></span></span>
                 <span id="count" class="count-pill">0 items</span>
             </div>
         </div>

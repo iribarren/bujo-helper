@@ -4,7 +4,7 @@
 // Keys are flat and dotted. Plurals are a pair of keys, "<key>_one" and
 // "<key>_other", looked up by tn(); "{name}" placeholders are filled by t().
 // Labels of Go presets are keyed by their ID: "media.<id>", "creator.<id>",
-// "date.<id>", "sample.button.<id>", "sample.title.<id>", "format.<id>",
+// "date.<id>", "format.<id>",
 // "noun.<format id>_one/_other", "size.<id>", "paper.<id>", "cut.<id>",
 // "crop.<id>", "pageKind.<id>", "font.<id>" and "fontGroup.<group>".
 export const en = {
@@ -36,6 +36,12 @@ export const en = {
     'download.stepList': 'Write your list',
     'download.stepWhere': 'Where should they go?',
     'download.import': 'Import CSV…',
+    'download.tryExample': 'Try an example',
+    // {noun} is the media type, e.g. "books".
+    'download.tryExampleTitle_one': 'Fills in {n} sample {noun} so you can see how it works',
+    'download.tryExampleTitle_other': 'Fills in {n} sample {noun} so you can see how it works',
+    'download.exampleAdded': 'Example added',
+    'download.undo': 'Undo',
     'download.items_one': '{n} item',
     'download.items_other': '{n} items',
     'download.itemsLabel': 'Items, one per line',
@@ -158,36 +164,11 @@ export const en = {
     'date.boardgames': 'Played on',
     'date.podcasts': 'Listened on',
 
-    // The sample CSV button, per media type, and its fallbacks.
-    'sample.button': 'Sample CSV',
-    'sample.buttonFor': 'Sample {media} CSV',
-    'sample.title': 'Save an example CSV (Title, {creator}) to use as a reference for Import CSV',
-    'sample.button.books': 'Sample books CSV',
-    'sample.button.movies': 'Sample movies CSV',
-    'sample.button.tv': 'Sample TV series CSV',
-    'sample.button.albums': 'Sample albums CSV',
-    'sample.button.games': 'Sample games CSV',
-    'sample.button.anime': 'Sample anime CSV',
-    'sample.button.manga': 'Sample manga CSV',
-    'sample.button.artworks': 'Sample artworks CSV',
-    'sample.button.places': 'Sample places CSV',
-    'sample.button.nature': 'Sample nature CSV',
-    'sample.button.products': 'Sample products CSV',
-    'sample.button.boardgames': 'Sample board games CSV',
-    'sample.button.podcasts': 'Sample podcasts CSV',
-    'sample.title.books': 'Save an example books CSV (Title, Author) to use as a reference for Import CSV',
-    'sample.title.movies': 'Save an example movies CSV (Title, Year) to use as a reference for Import CSV',
-    'sample.title.tv': 'Save an example TV series CSV (Title, Year) to use as a reference for Import CSV',
-    'sample.title.albums': 'Save an example albums CSV (Title, Artist) to use as a reference for Import CSV',
-    'sample.title.games': 'Save an example games CSV (Title, Year) to use as a reference for Import CSV',
-    'sample.title.anime': 'Save an example anime CSV (Title, Year) to use as a reference for Import CSV',
-    'sample.title.manga': 'Save an example manga CSV (Title, Year) to use as a reference for Import CSV',
-    'sample.title.artworks': 'Save an example artworks CSV (Title, Artist) to use as a reference for Import CSV',
-    'sample.title.places': 'Save an example places CSV (Place, Country) to use as a reference for Import CSV',
-    'sample.title.nature': 'Save an example nature CSV (Name) to use as a reference for Import CSV',
-    'sample.title.products': 'Save an example products CSV (Product, Brand) to use as a reference for Import CSV',
-    'sample.title.boardgames': 'Save an example board games CSV (Title, Year) to use as a reference for Import CSV',
-    'sample.title.podcasts': 'Save an example podcasts CSV (Podcast, Host) to use as a reference for Import CSV',
+    // The sample CSV link under the list; {media} is the media type,
+    // e.g. "books".
+    'sample.link': 'Sample CSV file',
+    'sample.linkTitle': 'Saves a sample CSV file of {media} to edit in a spreadsheet, then bring it back with Import CSV',
+    'sample.linkTitleAny': 'Saves a sample CSV file to edit in a spreadsheet, then bring it back with Import CSV',
 
     // Print covers tab.
     'print.groupCovers': 'Covers',

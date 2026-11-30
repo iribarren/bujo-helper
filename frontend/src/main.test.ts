@@ -31,19 +31,22 @@ const {mediaTypes, builtInBGGToken, startView, firstRun} = vi.hoisted(() => {
         startView: {value: undefined as unknown},
         firstRun: {value: false},
         mediaTypes: [
-        {id: 'books', label: 'Books', creatorLabel: 'Author', sources: ['Apple Books', 'Open Library', 'Amazon']},
-        {id: 'nature', label: 'Nature', creatorLabel: '', sources: ['Wikimedia Commons', 'Biodiversity Heritage Library']},
-        {id: 'anime', label: 'Anime', creatorLabel: 'Year'},
-        {id: 'manga', label: 'Manga', creatorLabel: 'Year'},
+        {id: 'books', label: 'Books', creatorLabel: 'Author', sources: ['Apple Books', 'Open Library', 'Amazon'],
+            samples: ['Dune, Frank Herbert', 'Guns, Germs, and Steel, Jared Diamond', 'The Hobbit, J.R.R. Tolkien']},
+        {id: 'nature', label: 'Nature', creatorLabel: '', sources: ['Wikimedia Commons', 'Biodiversity Heritage Library'],
+            samples: ['Robin', 'Oak']},
+        {id: 'anime', label: 'Anime', creatorLabel: 'Year', samples: ['Frieren, 2023']},
+        {id: 'manga', label: 'Manga', creatorLabel: 'Year', samples: ['Berserk, 1989', 'Vagabond, 1998']},
         // A label Go never sends (the json tag has no omitempty), or one
         // that is only blanks, still means "no creator column".
         {id: 'unlabelled', label: 'Unlabelled'},
         {id: 'blank', label: 'Blank', creatorLabel: '  '},
-        {id: 'boardgames', label: 'Board games', creatorLabel: 'Year', sources: ['BoardGameGeek']},
-        {id: 'podcasts', label: 'Podcasts', creatorLabel: 'Host', sources: ['Apple Podcasts']},
+        {id: 'boardgames', label: 'Board games', creatorLabel: 'Year', sources: ['BoardGameGeek'], samples: ['Catan, 1995']},
+        {id: 'podcasts', label: 'Podcasts', creatorLabel: 'Host', sources: ['Apple Podcasts'],
+            samples: ['The Daily, The New York Times']},
         // Both are best served by TMDB, which needs a key.
         {id: 'movies', label: 'Movies', creatorLabel: 'Year', sources: ['TMDB', 'Wikidata']},
-        {id: 'tv', label: 'TV series', creatorLabel: 'Year', sources: ['TMDB', 'IMDb']},
+        {id: 'tv', label: 'TV series', creatorLabel: 'Year', sources: ['TMDB', 'IMDb'], samples: ['Breaking Bad, 2008']},
         // Best served by IGDB, which needs credentials.
         {id: 'games', label: 'Games', creatorLabel: 'Year', sources: ['IGDB', 'Steam']},
     ],
@@ -1031,6 +1034,106 @@ describe('download results', () => {
     });
 });
 
+describe('try an example', () => {
+    afterEach(async () => {
+        clearToasts();
+        await useLanguage('en');
+        el<HTMLTextAreaElement>('items').value = '';
+        el('items').dispatchEvent(new Event('input'));
+        selectType('books');
+    });
+
+    const items = () => el<HTMLTextAreaElement>('items');
+
+    it('sits in the list toolbar after Import CSV as a dashed button, with a tooltip', async () => {
+        selectType('books');
+        const button = el<HTMLButtonElement>('try-example');
+        expect(button.closest('.step-head .toolbar')).not.toBeNull();
+        expect(el('import').nextElementSibling).toBe(button);
+        expect(button.classList.contains('dashed')).toBe(true);
+        expect(button.textContent).toBe('Try an example');
+        expect(button.title).toBe('Fills in 3 sample books so you can see how it works');
+        selectType('tv');
+        expect(button.title).toBe('Fills in 1 sample TV series so you can see how it works');
+        await useLanguage('es');
+        selectType('books');
+        expect(button.textContent).toBe(es['download.tryExample']);
+        expect(button.title).toBe(es['download.tryExampleTitle_other'].replace('{n}', '3').replace('{noun}', 'libros'));
+    });
+
+    it('fills an empty list with the samples from Go, without a toast', () => {
+        selectType('books');
+        el('try-example').click();
+        expect(items().value).toBe('Dune, Frank Herbert\nGuns, Germs, and Steel, Jared Diamond\nThe Hobbit, J.R.R. Tolkien\n');
+        expect(el('count').textContent).toBe('3 items');
+        expect(el('start').textContent).toBe('Download 3 covers');
+        expect(document.querySelector('.toast')).toBeNull();
+    });
+
+    it('replaces a written list, offering to undo it', () => {
+        selectType('nature');
+        items().value = 'Fern\nMoss';
+        el('items').dispatchEvent(new Event('input'));
+        el('try-example').click();
+        expect(items().value).toBe('Robin\nOak\n');
+        const toast = document.querySelector('.toast');
+        expect(toast?.className).toBe('toast toast-info');
+        expect(toast?.querySelector('.toast-message')?.textContent).toBe('Example added');
+        const undo = toast?.querySelector<HTMLButtonElement>('.toast-action');
+        expect(undo?.textContent).toBe('Undo');
+        undo?.click();
+        expect(items().value).toBe('Fern\nMoss');
+        expect(el('count').textContent).toBe('2 items');
+    });
+
+    it('does not undo over a list changed since', () => {
+        selectType('nature');
+        items().value = 'Fern';
+        el('try-example').click();
+        items().value = 'Robin\nOak\nIvy\n';
+        document.querySelector<HTMLButtonElement>('.toast-action')?.click();
+        expect(items().value).toBe('Robin\nOak\nIvy\n');
+    });
+
+    it('is hidden for a type without samples', () => {
+        selectType('unlabelled');
+        expect(el('try-example').hidden).toBe(true);
+        selectType('manga');
+        expect(el('try-example').hidden).toBe(false);
+    });
+
+    it('gives the placeholder its first sample', () => {
+        selectType('manga');
+        expect(items().placeholder).toContain('Berserk, 1989');
+        expect(items().placeholder).not.toContain('Vagabond');
+        selectType('unlabelled');
+        expect(items().placeholder).toBe('Name\nOne per line');
+    });
+
+    it('is disabled while a download runs', async () => {
+        selectType('books');
+        items().value = 'Dune';
+        vi.mocked(Start).mockResolvedValueOnce([]);
+        el('start').click();
+        await vi.waitFor(() => expect(el('cancel').hidden).toBe(false));
+        expect(el<HTMLButtonElement>('try-example').disabled).toBe(true);
+        handler('job:done')({ok: 0, failed: 0, cancelled: 0});
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+        expect(el<HTMLButtonElement>('try-example').disabled).toBe(false);
+    });
+
+    it('keeps the sample CSV file as a small link with a tooltip', async () => {
+        selectType('books');
+        const link = el<HTMLButtonElement>('sample-csv');
+        expect(link.classList.contains('link-button')).toBe(true);
+        expect(link.textContent).toBe('Sample CSV file');
+        expect(link.title).toBe('Saves a sample CSV file of books to edit in a spreadsheet, then bring it back with Import CSV');
+        await useLanguage('es');
+        expect(link.textContent).toBe(es['sample.link']);
+        expect(link.title).toBe(es['sample.linkTitle'].replace('{media}', 'libros'));
+    });
+});
+
 describe('done toast', () => {
     afterEach(async () => {
         clearToasts();
@@ -1192,7 +1295,8 @@ describe('startup when the media types cannot be read', () => {
         await import('./main');
         await vi.waitFor(() => expect(app.FirstRun).toHaveBeenCalledTimes(1));
         expect(el('banner-text').textContent).toBe('no media types');
-        expect(el('sample-csv').textContent).toBe('Sample CSV');
+        expect(el('sample-csv').textContent).toBe('Sample CSV file');
+        expect(el('try-example').hidden).toBe(true);
         expect(lookedUpByMistake(vi.mocked(i18n.has).mock.calls)).toEqual([]);
     });
 });

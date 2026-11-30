@@ -60,23 +60,6 @@ interface RateLimitEvent {
     seconds: number;
 }
 
-// An example line for the items placeholder, per media type id.
-const EXAMPLES: Record<string, string> = {
-    books: 'Dune, Frank Herbert',
-    movies: 'Dune, 2021',
-    tv: 'Breaking Bad, 2008',
-    albums: 'Abbey Road, The Beatles',
-    games: 'Hollow Knight, 2017',
-    anime: 'Frieren, 2023',
-    manga: 'Berserk, 1989',
-    artworks: 'Wheat Field with Cypresses, Vincent van Gogh',
-    places: 'Eiffel Tower, France',
-    nature: 'Robin',
-    products: 'Nutella, Ferrero',
-    boardgames: 'Catan, 1995',
-    podcasts: 'The Daily, The New York Times',
-};
-
 // The tip shown above the list for media types whose best source needs a
 // key, while none is saved: its sentence (a message key, with {settings}
 // where the Settings button goes) and whether the key is saved.
@@ -149,6 +132,7 @@ const ui = {
     bannerText: byId<HTMLSpanElement>('banner-text'),
     bannerClose: byId<HTMLButtonElement>('banner-close'),
     importBtn: byId<HTMLButtonElement>('import'),
+    tryExample: byId<HTMLButtonElement>('try-example'),
     sampleCsv: byId<HTMLButtonElement>('sample-csv'),
     sampleStatus: byId<HTMLSpanElement>('sample-status'),
     count: byId<HTMLSpanElement>('count'),
@@ -280,8 +264,21 @@ function updateFormat() {
     ui.listFormat.replaceChildren(before, el('strong', '', format), after);
 }
 
+// samples are the selected media type's sample lines from Go (catalog
+// samples), for Try an example and the placeholder's example.
+function samples(): string[] {
+    return currentMediaType()?.samples ?? [];
+}
+
+// mediaNoun is the selected media type in a sentence, e.g. "books" or
+// "TV series" (an acronym keeps its capitals).
+function mediaNoun(type: main.MediaTypeInfo): string {
+    const name = label('media', type.id, type.label);
+    return /^\p{Lu}\p{Ll}/u.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
+}
+
 function updatePlaceholder() {
-    const example = EXAMPLES[ui.mediaType.value];
+    const example = samples()[0];
     if (!hasCreator()) {
         ui.items.placeholder = example
             ? t('download.placeholderNameExample', {example})
@@ -309,24 +306,20 @@ function updateKeyTip() {
     }
 }
 
-// updateSampleButton names the selected media type on the sample CSV
-// button, e.g. "Sample books CSV".
+// updateSampleButton names the selected media type in the tooltip of the
+// "Sample CSV file" link (its text is markup).
 function updateSampleButton() {
     const type = currentMediaType();
-    if (!type) {
-        ui.sampleCsv.textContent = t('sample.button');
-        ui.sampleCsv.title = t('sample.title', {creator: creatorLabel()});
-        return;
-    }
-    const button = `sample.button.${type.id}`;
-    const title = `sample.title.${type.id}`;
-    if (has(button) && has(title)) {
-        ui.sampleCsv.textContent = t(button);
-        ui.sampleCsv.title = t(title);
-    } else {
-        ui.sampleCsv.textContent = t('sample.buttonFor', {media: type.label.toLowerCase()});
-        ui.sampleCsv.title = t('sample.title', {creator: creatorLabel()});
-    }
+    ui.sampleCsv.title = type ? t('sample.linkTitle', {media: mediaNoun(type)}) : t('sample.linkTitleAny');
+}
+
+// updateTryExample shows Try an example for a media type with samples, its
+// tooltip saying how many.
+function updateTryExample() {
+    const type = currentMediaType();
+    const n = samples().length;
+    ui.tryExample.hidden = !type || n === 0;
+    ui.tryExample.title = type && n > 0 ? tn('download.tryExampleTitle', n, {noun: mediaNoun(type)}) : '';
 }
 
 // updateSources lists the sources tried for the selected media type, in
@@ -350,6 +343,7 @@ function updateMediaType() {
     updateFormat();
     updateKeyTip();
     updateSampleButton();
+    updateTryExample();
     hideSampleStatus();
 }
 
@@ -411,7 +405,7 @@ function updateProgress() {
 
 function setRunning(on: boolean) {
     running = on;
-    for (const control of [ui.mediaType, ui.importBtn, ui.items, ui.browse, ui.country, ui.start]) {
+    for (const control of [ui.mediaType, ui.importBtn, ui.tryExample, ui.items, ui.browse, ui.country, ui.start]) {
         control.disabled = on;
     }
     ui.start.hidden = on;
@@ -653,6 +647,30 @@ async function importCSV() {
     }
 }
 
+// tryExample replaces the list with the media type's samples; a list that
+// had text can come back with the toast's Undo, unless it changed since.
+function tryExample() {
+    const lines = samples();
+    if (running || lines.length === 0) return;
+    const before = ui.items.value;
+    const example = `${lines.join('\n')}\n`;
+    ui.items.value = example;
+    updateCount();
+    if (before.trim() === '') return;
+    showToast({
+        message: t('download.exampleAdded'),
+        tone: 'info',
+        actions: [{
+            label: t('download.undo'),
+            run: () => {
+                if (ui.items.value !== example) return;
+                ui.items.value = before;
+                updateCount();
+            },
+        }],
+    });
+}
+
 // The timer that clears the "Saved …" note of the sample CSV button, and
 // the path it names while it is shown.
 let sampleStatusTimer: number | undefined;
@@ -721,6 +739,7 @@ function relabel() {
     updateFormat();
     updateKeyTip();
     updateSampleButton();
+    updateTryExample();
     renderSampleStatus();
     updateCount();
     updateProgress();
@@ -758,6 +777,7 @@ ui.settingsOpen.addEventListener('click', () => settingsDialog?.open());
 ui.keyTipSettings.addEventListener('click', () => settingsDialog?.open('keys'));
 ui.importBtn.addEventListener('click', importCSV);
 ui.sampleCsv.addEventListener('click', saveSampleCSV);
+ui.tryExample.addEventListener('click', tryExample);
 ui.browse.addEventListener('click', browseFolder);
 ui.start.addEventListener('click', startDownload);
 ui.cancel.addEventListener('click', cancelDownload);

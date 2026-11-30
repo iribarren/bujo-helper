@@ -62,6 +62,11 @@ type MediaTypeInfo struct {
 	// Sources are the display names of the type's providers, in the order
 	// they are tried.
 	Sources []string `json:"sources"`
+	// Samples are the type's sample items (those of the sample CSV) as
+	// list lines, "Title, Creator" or a title alone, formatted so they
+	// parse back unchanged (batch.FormatLines): Try an example fills the
+	// list with them. Empty, never null, for a type without samples.
+	Samples []string `json:"samples"`
 }
 
 // defaultCountry is used when the UI sends no country: Spain, so covers of
@@ -428,7 +433,17 @@ func (a *App) MediaTypes() []MediaTypeInfo {
 			CreatorLabel: t.CreatorLabel,
 			DateLabel:    t.DateLabel,
 			Sources:      sources(t.Providers),
+			Samples:      sampleLines(t.Samples),
 		})
+	}
+	return out
+}
+
+// sampleLines returns items as list lines, one per item.
+func sampleLines(items []media.Item) []string {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		out = append(out, strings.TrimSuffix(batch.FormatLines([]media.Item{it}), "\n"))
 	}
 	return out
 }

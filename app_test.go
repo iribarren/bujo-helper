@@ -271,9 +271,38 @@ func TestMediaTypes(t *testing.T) {
 	got := a.MediaTypes()
 	want := []MediaTypeInfo{{ID: "books", Label: "Books", CreatorLabel: "Author", DateLabel: "Read on",
 		// The fake provider has no display name, so its Name stands in.
-		Sources: []string{"fake"}}}
+		Sources: []string{"fake"}, Samples: []string{}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("MediaTypes = %+v, want %+v", got, want)
+	}
+	if data, err := json.Marshal(got[0]); err != nil || !strings.Contains(string(data), `"samples":[]`) {
+		t.Errorf("MediaTypeInfo JSON %s (%v), want an empty samples list", data, err)
+	}
+}
+
+// Try an example fills the list with each media type's samples, sent as
+// list lines that parse back to the catalog's sample items.
+func TestMediaTypesSendTheSamplesAsListLines(t *testing.T) {
+	reg := catalog.Default(http.DefaultClient, catalog.Keys{})
+	a := newApp(reg, http.DefaultClient)
+	for _, mt := range a.MediaTypes() {
+		typ, _ := reg.Get(mt.ID)
+		if len(mt.Samples) == 0 || len(mt.Samples) != len(typ.Samples) {
+			t.Errorf("%s: %d samples, want the catalog's %d", mt.ID, len(mt.Samples), len(typ.Samples))
+			continue
+		}
+		if got := batch.ParseLines(strings.Join(mt.Samples, "\n")); !reflect.DeepEqual(got, typ.Samples) {
+			t.Errorf("%s: samples parse back to %+v, want %+v", mt.ID, got, typ.Samples)
+		}
+		for _, line := range mt.Samples {
+			if strings.Contains(line, "\n") {
+				t.Errorf("%s: sample %q spans lines", mt.ID, line)
+			}
+		}
+	}
+	books := a.MediaTypes()[0]
+	if books.ID != "books" || books.Samples[0] != "Dune, Frank Herbert" || !slices.Contains(books.Samples, "Guns, Germs, and Steel, Jared Diamond") {
+		t.Errorf("books samples = %q", books.Samples)
 	}
 }
 

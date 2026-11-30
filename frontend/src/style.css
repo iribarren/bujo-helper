@@ -1905,6 +1905,20 @@ textarea {
     color: var(--text);
 }
 
+/* The format line, then the small "Sample CSV file" link and its note. */
+.list-help {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    min-width: 0;
+}
+
+.list-help .link-button {
+    font-size: 13px;
+    font-weight: 700;
+}
+
 .count-pill {
     padding: 2px 10px;
     border-radius: 999px;

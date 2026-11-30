@@ -68,6 +68,7 @@ export namespace main {
 	    creatorLabel: string;
 	    dateLabel: string;
 	    sources: string[];
+	    samples: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new MediaTypeInfo(source);
@@ -80,6 +81,7 @@ export namespace main {
 	        this.creatorLabel = source["creatorLabel"];
 	        this.dateLabel = source["dateLabel"];
 	        this.sources = source["sources"];
+	        this.samples = source["samples"];
 	    }
 	}
 	export class PageKindInfo {
