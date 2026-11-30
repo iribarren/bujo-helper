@@ -668,19 +668,23 @@ async function startDownload() {
     awaitingStart = true;
     earlyItems = [];
     earlyDone = null;
-    ui.summary.textContent = '';
-    lastDone = null;
-    showFolderActions(false);
-    jobFolder = ui.outputDir.value;
-    jobMediaType = ui.mediaType.value;
-    jobCountry = country;
+    const request = new main.StartRequest({
+        mediaType: ui.mediaType.value,
+        text: ui.items.value,
+        outputDir: ui.outputDir.value,
+        country,
+    });
     try {
-        const views = await Start(new main.StartRequest({
-            mediaType: ui.mediaType.value,
-            text: ui.items.value,
-            outputDir: jobFolder,
-            country,
-        }));
+        const views = await Start(request);
+        // The new job replaces the last one only once it has started: until
+        // then the earlier rows, their summary and Try again keep their own
+        // job's folder, media type and country.
+        ui.summary.textContent = '';
+        lastDone = null;
+        showFolderActions(false);
+        jobFolder = request.outputDir;
+        jobMediaType = request.mediaType;
+        jobCountry = request.country;
         total = views.length;
         finished = 0;
         renderRows(views);
@@ -736,10 +740,13 @@ async function retryItem(index: number) {
 
 // applyRetryResult shows the new result of the row Try again searched
 // for, moving it in the summary from its old status to the new one; the
-// progress stays (the item was done already).
+// progress stays (the item was done already). A stopped search is no
+// result.
 function applyRetryResult(ev: ItemEvent) {
     const row = rows.get(ev.index);
-    if (!row) return;
+    // A search stopped with Esc or Stop found nothing new: endRetry puts
+    // the old result back, Try again included.
+    if (!row || ev.status === 'cancelled') return;
     retryAnswered = true;
     results.set(ev.index, ev);
     renderResult(row, ev);

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -162,5 +163,41 @@ func TestThumbsAllowPathsIsBounded(t *testing.T) {
 	}
 	if rec := get(th, listed); rec.Code != http.StatusOK {
 		t.Errorf("listed.png: status %d, want 200 (gallery paths stay)", rec.Code)
+	}
+}
+
+// A path both in a gallery listing and among the recent downloads stays
+// served, with its cached thumbnail kept, when it leaves the recent paths:
+// the gallery still lists it.
+func TestThumbsAllowPathsKeepsAListedPathEvictedFromTheRecent(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	both := writeImage(t, dir, "both.png", 20, 30)
+	covers, err := List(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := writeImage(t, dir, "newer.jpg", 20, 30)
+
+	th := NewThumbs()
+	th.maxRecent = 1
+	th.Allow(covers)
+	th.AllowPaths(both)
+	if rec := get(th, both); rec.Code != http.StatusOK {
+		t.Fatalf("both.png before eviction: status %d", rec.Code)
+	}
+	th.AllowPaths(newer) // both.png leaves the recent paths
+	th.mu.Lock()
+	recent := slices.Clone(th.recent)
+	_, cached := th.cache[both]
+	th.mu.Unlock()
+	if slices.Contains(recent, both) {
+		t.Fatalf("recent paths %v still hold both.png", recent)
+	}
+	if !cached {
+		t.Error("both.png lost its cached thumbnail, though the gallery lists it")
+	}
+	if rec := get(th, both); rec.Code != http.StatusOK {
+		t.Errorf("both.png after eviction: status %d, want 200", rec.Code)
 	}
 }

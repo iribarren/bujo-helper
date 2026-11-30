@@ -1387,7 +1387,38 @@ describe('try again', () => {
         expect(Cancel).toHaveBeenCalledTimes(1);
         handler('job:item')(item(1, 'cancelled', {code: 'cancelled'}));
         handler('job:retry-done')({index: 1, status: 'cancelled'});
-        expect(el('summary').textContent).toBe('1 downloaded, 3 failed, 2 cancelled');
+        // A stopped search leaves the row as it was: failed, with Try again.
+        expect(row(1).className).toBe('result failed');
+        expect(sticker(1).hidden).toBe(true);
+        expect(retry(1)?.disabled).toBe(false);
+        expect(row(1).querySelector('.result-detail')?.textContent).toBe('No match yet. Check the spelling.');
+        expect(el('summary').textContent).toBe('1 downloaded, 4 failed, 1 cancelled');
+        // And it can be tried again, still counted as failed.
+        retry(1)?.click();
+        handler('job:item')(item(1, 'ok', {path: '/covers/Circe.jpg', source: 'Open Library'}));
+        handler('job:retry-done')({index: 1, status: 'ok'});
+        expect(el('summary').textContent).toBe('2 downloaded, 3 failed, 1 cancelled');
+    });
+
+    it('keeps the earlier rows on their own job when a new download cannot start', async () => {
+        await finishedJob();
+        selectType('manga');
+        el<HTMLInputElement>('output-dir').value = '/elsewhere';
+        el<HTMLTextAreaElement>('items').value = 'Berserk, 1989';
+        vi.mocked(Start).mockRejectedValueOnce(new Error('cannot start'));
+        el('start').click();
+        await vi.waitFor(() => expect(el('banner-text').textContent).toBe('cannot start'));
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+        expect(el('summary').textContent).toBe('1 downloaded, 4 failed, 1 cancelled');
+        expect(el('open-folder').hidden).toBe(false);
+        retry(1)?.click();
+        expect(RetryItem).toHaveBeenCalledWith(new main.RetryRequest({
+            mediaType: 'books', title: 'Circe', creator: 'Madeline Miller', outputDir: '/covers', country: 'gb', index: 1,
+        }));
+        handler('job:item')(item(1, 'ok', {path: '/covers/Circe.jpg', source: 'Open Library'}));
+        handler('job:retry-done')({index: 1, status: 'ok'});
+        expect(el('summary').textContent).toBe('2 downloaded, 3 failed, 1 cancelled');
+        selectType('books');
     });
 });
 
