@@ -313,6 +313,43 @@ describe('Make pages look', () => {
         expect(OpenFile).toHaveBeenCalledWith('/out/dotgrid_A5.pdf');
     });
 
+    // toastDetail is the detail line of the newest toast.
+    function toastDetail(): string | null {
+        const toasts = document.querySelectorAll<HTMLElement>('.toast');
+        return toasts[toasts.length - 1]?.querySelector('.toast-detail')?.textContent ?? null;
+    }
+
+    it('toasts only the file name when saved before the preview counts the pages', async () => {
+        await previewDone();
+        let answer: (info: {url: string; pages: number}) => void = () => {};
+        vi.mocked(PreviewPage).mockClear();
+        vi.mocked(PreviewPage).mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+        radio('pages-paper', 'a4').click();
+        await vi.waitFor(() => expect(PreviewPage).toHaveBeenCalledTimes(1));
+        vi.mocked(ExportPage).mockResolvedValueOnce('/out/dotgrid_A4.pdf');
+        el('pages-export').click();
+        await vi.waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+        expect(document.querySelector('.toast-message')?.textContent).toBe('PDF saved');
+        expect(toastDetail()).toBe('dotgrid_A4.pdf');
+        expect(el('pages-status').textContent).toBe('Saved dotgrid_A4.pdf');
+        answer({url: '/preview?id=1', pages: 1});
+        await previewDone();
+    });
+
+    it('toasts only the file name when saved after the preview failed', async () => {
+        await previewDone();
+        deps.showError.mockClear();
+        vi.mocked(PreviewPage).mockRejectedValueOnce(new Error('boom'));
+        radio('pages-paper', 'b5').click();
+        await vi.waitFor(() => expect(el('pages-preview-message').textContent).toBe('Could not show the preview: boom'));
+        vi.mocked(ExportPage).mockResolvedValueOnce('/out/dotgrid_B5.pdf');
+        el('pages-export').click();
+        await vi.waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
+        expect(toastDetail()).toBe('dotgrid_B5.pdf');
+        expect(el('pages-status').textContent).toBe('Saved dotgrid_B5.pdf');
+        expect(deps.showError).not.toHaveBeenCalledWith(expect.stringContaining('Could not export'));
+    });
+
     it('toasts nothing when the save dialog is cancelled or saving fails', async () => {
         vi.mocked(ExportPage).mockClear();
         vi.mocked(ExportPage).mockResolvedValueOnce('');
