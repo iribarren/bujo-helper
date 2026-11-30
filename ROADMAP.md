@@ -6,6 +6,7 @@ New printables and content types for bullet journal users, based on research int
 - **Part 2 (items 14–28):** other bujo collections, such as art, travel, nature, food and personal memories. Items are grouped by how well they fit the app: **Strong**, **Medium** and **Weak**.
 - **Part 3 (items 29–31):** app structure and lettering. A **Make pages** section for generated printables, a live PDF preview, and lettering fonts with hollow letters for colouring in.
 - **Part 4 (items 32–41):** follow-ups and possible features found during the reviews of Parts 1–3.
+- **Part 5 (item 42):** the app's look and feel. Done.
 
 ## How to use this roadmap
 
@@ -818,3 +819,36 @@ Open items found during the reviews of Parts 1–3 (see the feature documents in
 
 **Acceptance**
 - README records the live check result; any clean-up has fixture tests.
+
+---
+
+# Part 5: Look and feel
+
+## 42. [x] Cozy "washi & ink" redesign (branch `feat/cozy-redesign`; merge hash added at merge)
+
+**Why:** bullet journallers like cosy stationery; the app had a neutral system look with native `title` hints only. The user approved a design canvas (Download, Print covers, Make pages and a style tile) and asked for a faithful implementation plus the features it proposed.
+
+**Scope**
+- The look: colours, fonts, washi strips, icons, stickers and tooltips across the three tabs and the Settings dialog, in a light and a night theme.
+- The features the canvas proposed: tooltips and info dots, Try an example, Esc to stop, Ctrl/Cmd+P to save the PDF, Try again on failed items, CSV drop, cover thumbnails in the results, done and PDF saved toasts, and a quick tour.
+
+**Acceptance**
+- Visual match with the canvas, light and dark; each feature has tests; `go test` and the frontend tests pass; `wails build` builds; exported PDFs unchanged (no change in `internal/sheet`).
+
+**Done in branch `feat/cozy-redesign`** (see `odd/tasks/cozy-redesign.md`):
+- Foundation: Fredoka, Nunito and Caveat bundled (Fontsource, SIL OFL; Latin and Latin Extended WOFF2), Paper and Night journal colour tokens, dotted page, header with the quick tour and Settings buttons, notebook tabs with icons, shared buttons, chips, fields, washi strips, stickers and an SVG icon set (a511115).
+- Tooltips: one custom bubble for every titled control (hover after 300 ms, at once on keyboard focus), shortcut chips, `?` info dots beside hinted labels; a darker primary button for contrast (cb2d121).
+- Download: numbered steps, media type chips with icons, a lined list, "Your haul" card with a striped progress bar, result cards with stickers and cover thumbnails (e504f76); toasts, the done toast with Open folder, Try an example from catalog samples sent by Go (Undo in the toast), Stop with Esc, Try again on one item (Go `RetryItem`), drop a `.csv` file on the list (Go `ImportCSVPath`) (78c76ff–749e8fa); follow-ups (1058e00, c724243).
+- Print covers: format tiles with sketches and tooltips, cover size with height and covers per page, ticked cover cards, an empty state with Go to Download, a lettering card, Save PDF with Ctrl/Cmd+P and a PDF saved toast (a2f37fe, 861dfa7).
+- Make pages: a kinds rail with icons and descriptions, the description under the kind's title, ruled text areas, a taped preview paper, Save PDF with Ctrl/Cmd+P and a PDF saved toast (acdaa38, 80a8133).
+- Settings: dotted paper dialog with notebook tabs, eye buttons for the keys, theme swatches, section and item icons, lettering fonts in About shown in their own font (7f2fc88). Quick tour from the header's `?` button, shown once on its own (first run, after Settings closes; or the first start after an update), remembered as `tourSeen` in the settings file (Go `MarkTourSeen`) (b7533d7); Change font follows the font picker (074b787).
+- README updated for the look, the tour, the shortcuts and the new features (bca5674).
+
+**Remaining limitations**
+- Go's "not a .csv file" import error (`ErrNotCSV`) is English only; the app checks the extension first with a translated message, so it rarely shows.
+- Print covers' preview pager buttons are still the 28 px ‹ › buttons; Make pages uses 44 px icon buttons.
+- At 1280 × 900 the options columns of Print covers and Make pages scroll (Lettering is below the fold), and the Download input column scrolls with the Download button kept visible at its bottom.
+- On the first run Settings opens first and the quick tour follows when it closes, instead of the tour alone.
+- The kinds rail tooltips show above the row, not to the right as in the canvas.
+- Plain rose (#C25E63) is kept for decoration only: white text on it is 4.1:1, so primary buttons use a darker rose.
+- Engines that send no pointer events to disabled controls show no tooltip on them.
