@@ -80,6 +80,7 @@ export const en = {
     'download.sources': 'Looks in {sources}, in that order.',
     // The results card.
     'download.haul': 'Your haul',
+    'download.resultsEmpty': 'Results appear here.',
     'download.progress': '{done} of {total} done',
     'download.progressLabel': 'Download progress',
     // A saved cover's source, after its creator: "Frank Herbert · from Apple Books".

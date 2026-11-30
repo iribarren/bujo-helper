@@ -116,12 +116,15 @@ function byId<T extends HTMLElement>(id: string): T {
 }
 
 // drawIcons puts the icon each data-icon attribute under root names first in
-// its element (the header buttons, the tabs), so the markup carries no SVG
-// paths; an element keeps the icon it has.
+// its element (the header buttons, the tabs), and a data-icon-end one last
+// (an arrow after a label), so the markup carries no SVG paths; an element
+// keeps the icon it has.
 function drawIcons(root: ParentNode) {
-    for (const node of Array.from(root.querySelectorAll<HTMLElement>('[data-icon]'))) {
-        const name = node.dataset.icon;
-        if (isIconName(name) && !node.querySelector(':scope > .icon')) node.prepend(icon(name));
+    for (const node of Array.from(root.querySelectorAll<HTMLElement>('[data-icon], [data-icon-end]'))) {
+        if (node.querySelector(':scope > .icon')) continue;
+        const {icon: first, iconEnd: last} = node.dataset;
+        if (isIconName(first)) node.prepend(icon(first));
+        if (isIconName(last)) node.append(icon(last));
     }
 }
 
@@ -159,6 +162,9 @@ const ui = {
     progress: byId<HTMLDivElement>('progress-bar').parentElement as HTMLDivElement,
     progressText: byId<HTMLSpanElement>('progress-text'),
     results: byId<HTMLUListElement>('results'),
+    resultsEmpty: byId<HTMLParagraphElement>('results-empty'),
+    // The results footer: Stop, the summary and the folder actions.
+    footer: byId<HTMLUListElement>('results').parentElement!.querySelector<HTMLElement>('.footer')!,
     summary: byId<HTMLSpanElement>('summary'),
     openFolder: byId<HTMLButtonElement>('open-folder'),
     printThese: byId<HTMLButtonElement>('print-these'),
@@ -498,6 +504,10 @@ function renderPending(row: HTMLLIElement) {
 
 function renderRows(views: main.ItemView[]) {
     ui.results.replaceChildren();
+    // "Results appear here." until there are rows, and the footer's rule
+    // only under rows.
+    ui.resultsEmpty.hidden = views.length > 0;
+    ui.footer.classList.toggle('ruled', views.length > 0);
     rows = new Map();
     results = new Map();
     for (const v of views) {

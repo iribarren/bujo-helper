@@ -556,13 +556,10 @@ textarea:disabled {
     cursor: default;
 }
 
-/* Disabled controls get no pointer events, so the pointer lands on their
-   parent and tooltip.ts still shows a disabled control's tip from there. */
-button:disabled,
-input:disabled,
-select:disabled {
-    pointer-events: none;
-}
+/* Disabled controls keep their hit testing: WebKitGTK and Chromium send
+   them hover events (so tooltip.ts shows their tips) and no click, which
+   reaches no ancestor. pointer-events: none would let the click fall
+   through to a parent's handler and show the parent's cursor. */
 
 input,
 select,
@@ -1531,11 +1528,13 @@ textarea {
     overflow-y: auto;
 }
 
-.results:empty::before {
-    content: "Results appear here.";
-    display: block;
+.results-empty {
+    margin: 0;
     padding: 12px;
-    color: var(--muted);
+}
+
+.results-empty[hidden] {
+    display: none;
 }
 
 .result {
@@ -2024,6 +2023,32 @@ textarea {
     font-size: 13px;
 }
 
+/* The input column scrolls inside the panel at small window heights (the
+   13 chips wrap, the list keeps five lines): Download and its note stay
+   at the bottom of the column, over the steps scrolling under them, so
+   the primary button never sits below the fold. */
+#panel-download .download-input > .actions {
+    position: sticky;
+    z-index: 2;
+    /* Over the column's 4 px bottom padding too. */
+    bottom: -4px;
+    margin-top: -12px;
+    padding: 12px 0 6px;
+    background: var(--surface);
+}
+
+/* The steps fade out under it. */
+#panel-download .download-input > .actions::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 24px;
+    background: linear-gradient(transparent, var(--surface));
+    pointer-events: none;
+}
+
 /* --- your haul --- */
 
 /* The results card: paper-tinted, its own border, washi across the top. */
@@ -2082,7 +2107,12 @@ textarea {
     flex-wrap: wrap;
     margin-top: 18px;
     padding-top: 16px;
-    border-top: 1.5px dashed var(--dot);
+    border-top: 1.5px dashed transparent;
+}
+
+/* The dashed rule only under result rows. */
+.haul .footer.ruled {
+    border-top-color: var(--dot);
 }
 
 .haul .footer .row {
@@ -2099,12 +2129,6 @@ textarea {
     color: var(--accent-ink);
 }
 
-/* Print these covers leads to the next tab: an arrow after the label. */
-#print-these::after {
-    content: "\2192";
-    content: "\2192" / "";
-    margin-left: 8px;
-}
 
 /* The media type tip only applies to downloads. */
 #app[data-tab="print"] #key-tip,

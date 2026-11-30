@@ -8,10 +8,14 @@
 // at the bubble; both come back when it hides. Code keeps setting .title as
 // before: the next show reads it again.
 //
-// Disabled buttons get no pointer events in WebKit and Chromium, so CSS
-// turns off their hit testing (pointer-events: none) and the pointer lands
-// on their parent; a disabled child under the pointer then shows its own
-// tip (see disabledChildAt).
+// Disabled controls show their tips like any other: WebKitGTK (2.52) and
+// Chromium (138) send pointer and mouse over/move/down/up events to a
+// disabled button itself and only hold back mousedown, mouseup and click,
+// which reach no ancestor either. They must not be made click-through
+// (pointer-events: none): the click would land on the parent and run its
+// handler. A click on a parent at a disabled child with a tip, which only
+// such a click-through child lets happen, is swallowed (see
+// disabledChildAt).
 
 import {onLangChange, t, type MessageKey} from './i18n';
 
@@ -77,7 +81,7 @@ function dotOf(e: Event): HTMLElement | null {
 }
 
 // disabledChildAt is the disabled child of parent with a tip under the
-// point, if any.
+// point, if any: a click there passed through it.
 function disabledChildAt(parent: Element, x: number, y: number): HTMLElement | null {
     for (const child of Array.from(parent.children)) {
         if (!(child instanceof HTMLElement) || !child.matches(':disabled') || !child.matches(TARGETS)) continue;
@@ -105,7 +109,9 @@ export function initTooltips(root: Document | HTMLElement, options: TooltipOptio
     // waiting for the hover delay, and the one whose title stays moved
     // until the pointer leaves it.
     let current: HTMLElement | null = null;
-    let hovered: HTMLElement | null = null;
+    // Any element, an icon's SVG too: what matters is whether it sits in
+    // the element whose title moved.
+    let hovered: Element | null = null;
     let pending: HTMLElement | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let moved: HTMLElement | null = null;
@@ -205,9 +211,6 @@ export function initTooltips(root: Document | HTMLElement, options: TooltipOptio
     function targetOf(e: Event): HTMLElement | null {
         const el = e.target;
         if (!(el instanceof Element)) return null;
-        const pointer = e as MouseEvent;
-        const disabled = disabledChildAt(el, pointer.clientX, pointer.clientY);
-        if (disabled) return disabled;
         const found = el.closest<HTMLElement>(TARGETS);
         // An empty title hides the tips around it, as the native one does.
         if (found?.getAttribute('title') === '' && !found.dataset.shortcut) return null;
@@ -234,15 +237,8 @@ export function initTooltips(root: Document | HTMLElement, options: TooltipOptio
 
     const listeners: Array<[EventTarget, string, (e: Event) => void, boolean]> = [
         [root, 'pointerover', (e) => {
-            hovered = e.target instanceof HTMLElement ? e.target : null;
+            hovered = e.target instanceof Element ? e.target : null;
             hoverOver(targetOf(e));
-        }, false],
-        [root, 'pointermove', (e) => {
-            const target = targetOf(e);
-            // Only the parent of a disabled button needs the moves.
-            if (target !== current && (target?.matches(':disabled') || current?.matches(':disabled') || pending?.matches(':disabled'))) {
-                hoverOver(target);
-            }
         }, false],
         [root, 'pointerout', (e) => {
             const to = (e as MouseEvent).relatedTarget;
@@ -253,13 +249,20 @@ export function initTooltips(root: Document | HTMLElement, options: TooltipOptio
                 if (pending && from instanceof Node && pending.contains(from)) cancelPending();
             }
             if (moved && !inside(moved)) restoreTitle(moved);
-            if (!(to instanceof HTMLElement)) hovered = null;
+            if (!(to instanceof Element)) hovered = null;
         }, false],
         [root, 'pointerdown', (e) => {
             keyboard = false;
             if (!dotOf(e)) hide();
         }, true],
         [root, 'click', (e) => {
+            const at = e as MouseEvent;
+            if (e.target instanceof Element && disabledChildAt(e.target, at.clientX, at.clientY)) {
+                // Through a disabled control: it is not the parent's click.
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
             const dot = dotOf(e);
             if (dot) show(dot);
             else hide();

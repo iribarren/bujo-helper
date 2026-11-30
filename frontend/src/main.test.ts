@@ -1033,10 +1033,40 @@ describe('download results', () => {
         await vi.waitFor(() => expect(el('start').hidden).toBe(false));
     });
 
-    it('offer Open folder with an icon and Print these covers as a soft button', () => {
+    it('offer Open folder with an icon and Print these covers as a soft button with an arrow after it', async () => {
         expect(el('open-folder').querySelector(':scope > svg.icon')).not.toBeNull();
         expect(el('open-folder').textContent).toBe('Open folder');
         expect(el('print-these').classList.contains('soft')).toBe(true);
+        expect(el('print-these').lastElementChild?.matches('svg.icon')).toBe(true);
+        expect(el('print-these').querySelectorAll('svg.icon')).toHaveLength(1);
+        expect(el('print-these').textContent).toBe('Print these covers');
+        await useLanguage('es');
+        expect(el('print-these').textContent).toBe(es['download.printThese']);
+        expect(el('print-these').lastElementChild?.matches('svg.icon')).toBe(true);
+    });
+
+    it('say where results appear while there are none, without a footer rule', async () => {
+        const empty = el('results-empty');
+        const footer = el('results').closest('.haul')!.querySelector('.footer')!;
+        el<HTMLInputElement>('output-dir').value = '/covers';
+        el<HTMLTextAreaElement>('items').value = 'Dune';
+        vi.mocked(Start).mockResolvedValueOnce([]);
+        el('start').click();
+        await vi.waitFor(() => expect(el('cancel').hidden).toBe(false));
+        expect(empty.hidden).toBe(false);
+        expect(empty.textContent).toBe('Results appear here.');
+        expect(footer.classList.contains('ruled')).toBe(false);
+        handler('job:done')({ok: 0, failed: 0, cancelled: 0});
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+        await useLanguage('es');
+        expect(empty.textContent).toBe(es['download.resultsEmpty']);
+        await useLanguage('en');
+
+        await startJob();
+        expect(empty.hidden).toBe(true);
+        expect(footer.classList.contains('ruled')).toBe(true);
+        handler('job:done')({ok: 0, failed: 0, cancelled: 4});
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
     });
 });
 

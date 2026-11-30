@@ -1,3 +1,6 @@
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {setLang} from './i18n';
@@ -146,6 +149,49 @@ describe('tooltips', () => {
         expect(node.title).toBe('Hint');
     });
 
+    // svgChild gives node an icon, an SVG element (not an HTMLElement).
+    function svgChild(node: Element): SVGElement {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
+        node.append(svg);
+        return svg;
+    }
+
+    it('keep the title moved after a click on an icon until the pointer leaves the button', () => {
+        const node = button({title: 'Hint', 'aria-label': 'Thing'});
+        const svg = svgChild(node);
+        const path = svg.firstElementChild!;
+        hover(path);
+        expect(shown()).toBe(true);
+        pointer('pointerdown', path);
+        expect(shown()).toBe(false);
+        expect(node.hasAttribute('title')).toBe(false);
+        // From the path to the button around it: still over the button.
+        pointer('pointerout', path, {relatedTarget: node});
+        pointer('pointerover', node);
+        expect(node.hasAttribute('title')).toBe(false);
+        leave(node);
+        expect(node.title).toBe('Hint');
+    });
+
+    it('keep the title moved when the tip hides with the pointer on the icon', () => {
+        const node = button({title: 'Hint', 'aria-label': 'Thing'});
+        const label = document.createElement('span');
+        node.append(label);
+        const svg = svgChild(node);
+        hover(label);
+        pointer('pointerdown', label);
+        pointer('pointerout', label, {relatedTarget: svg});
+        hover(svg);
+        expect(shown()).toBe(true);
+        // Escape hides the tip with the pointer still on the icon.
+        key('Escape');
+        expect(shown()).toBe(false);
+        expect(node.hasAttribute('title')).toBe(false);
+        pointer('pointerout', svg, {relatedTarget: document.body});
+        expect(node.title).toBe('Hint');
+    });
+
     it('pick up a title set later', () => {
         const node = button({title: 'Old', 'aria-label': 'Thing'});
         hover(node);
@@ -239,7 +285,10 @@ describe('tooltips', () => {
         expect(shown()).toBe(false);
     });
 
-    it('show the tip of a disabled button from its parent', () => {
+    // WebKitGTK 2.52 and Chromium 138 send pointer and mouse over/move
+    // events to a disabled button itself (only mousedown, mouseup and
+    // click are not sent), so its tip shows like any other.
+    it('show the tip of a hovered disabled button', () => {
         const row = document.createElement('div');
         document.body.append(row);
         const node = document.createElement('button');
@@ -248,16 +297,43 @@ describe('tooltips', () => {
         node.setAttribute('aria-label', 'Next');
         row.append(node);
         place(node, {left: 300, top: 300, width: 44, height: 44});
-        pointer('pointermove', row, {clientX: 10, clientY: 10});
-        vi.advanceTimersByTime(300);
-        expect(shown()).toBe(false);
-        pointer('pointermove', row, {clientX: 320, clientY: 320});
-        vi.advanceTimersByTime(300);
+        hover(node);
         expect(shown()).toBe(true);
         expect(text()).toBe('Next page');
-        pointer('pointermove', row, {clientX: 10, clientY: 10});
+        leave(node);
         expect(shown()).toBe(false);
         expect(node.title).toBe('Next page');
+    });
+
+    it('swallow a click that falls through a disabled button with a tip to its parent', () => {
+        const row = document.createElement('div');
+        document.body.append(row);
+        const onRow = vi.fn();
+        row.addEventListener('click', onRow);
+        const node = document.createElement('button');
+        node.disabled = true;
+        node.title = 'Next page';
+        row.append(node);
+        place(node, {left: 300, top: 300, width: 44, height: 44});
+        const through = new MouseEvent('click', {bubbles: true, cancelable: true, clientX: 320, clientY: 320});
+        row.dispatchEvent(through);
+        expect(onRow).not.toHaveBeenCalled();
+        expect(through.defaultPrevented).toBe(true);
+        // A click on the parent beside it, or once it is enabled, gets through.
+        pointer('click', row, {clientX: 10, clientY: 10});
+        expect(onRow).toHaveBeenCalledTimes(1);
+        node.disabled = false;
+        pointer('click', row, {clientX: 320, clientY: 320});
+        expect(onRow).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('disabled controls in the stylesheet', () => {
+    it('are not made click-through (pointer-events: none), so a click on one reaches no ancestor', () => {
+        const css = readFileSync(resolve(__dirname, 'style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), ([, selector, body]) => ({selector: selector.trim(), body}));
+        const clickThrough = rules.filter((r) => r.selector.includes(':disabled') && /pointer-events\s*:\s*none/.test(r.body));
+        expect(clickThrough.map((r) => r.selector)).toEqual([]);
     });
 });
 

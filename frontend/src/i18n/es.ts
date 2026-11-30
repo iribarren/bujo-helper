@@ -68,6 +68,7 @@ export const es: Messages = {
     'download.printThese': 'Imprimir estas portadas',
     'download.sources': 'Busca en {sources}, por este orden.',
     'download.haul': 'Tu botín',
+    'download.resultsEmpty': 'Los resultados aparecerán aquí.',
     'download.progress': '{done} de {total} hechas',
     'download.progressLabel': 'Progreso de la descarga',
     'download.from': 'de {source}',
