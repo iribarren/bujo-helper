@@ -2499,12 +2499,12 @@ func TestExportPDFDialogUsesTheUILanguage(t *testing.T) {
 func TestPDFLabelsFollowTheUILanguage(t *testing.T) {
 	a := newApp(media.NewRegistry(), http.DefaultClient)
 	opts := sheet.Options{Format: "stubs", DateLabel: "Leído el"}
-	if got := a.withLabels(opts); got.Labels != (sheet.Labels{Admit: "ADMIT ONE", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts"}) {
+	if got := a.withLabels(opts); got.Labels != (sheet.Labels{Admit: "ADMIT ONE", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts", Snip: "snip along the dashes"}) {
 		t.Errorf("English labels = %+v", got.Labels)
 	}
 	a.SetLanguage("es")
 	got := a.withLabels(opts)
-	if got.Labels != (sheet.Labels{Admit: "ENTRADA", Date: "Fecha:", Where: "Lugar:", CardDate: "Fecha", Credits: "Créditos", Fonts: "Fuentes"}) {
+	if got.Labels != (sheet.Labels{Admit: "ENTRADA", Date: "Fecha:", Where: "Lugar:", CardDate: "Fecha", Credits: "Créditos", Fonts: "Fuentes", Snip: "recorta por la línea discontinua"}) {
 		t.Errorf("Spanish labels = %+v", got.Labels)
 	}
 	if got.Format != opts.Format || got.DateLabel != opts.DateLabel {
@@ -2539,6 +2539,12 @@ func TestPageLabelsFollowTheUILanguage(t *testing.T) {
 	}
 	if es.QuotesTitle != "Palabras para guardar" || es.QuotesCredit != "Citas de Wikiquote (CC BY-SA 4.0)" {
 		t.Errorf("Spanish quote labels = %q, %q", es.QuotesTitle, es.QuotesCredit)
+	}
+	if en.Snip != "snip along the dashes" || en.Trim != "trim to your journal along the dashes" {
+		t.Errorf("English cozy hints = %q, %q", en.Snip, en.Trim)
+	}
+	if es.Snip != "recorta por la línea discontinua" || es.Trim != "recorta a la medida de tu cuaderno por la línea discontinua" {
+		t.Errorf("Spanish cozy hints = %q, %q", es.Snip, es.Trim)
 	}
 	if en.HabitsTitle != "Habits · {month}" || es.HabitsTitle != "Hábitos · {month}" {
 		t.Errorf("habit tracker titles = %q, %q", en.HabitsTitle, es.HabitsTitle)
