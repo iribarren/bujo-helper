@@ -196,6 +196,10 @@ type Options struct {
 	// pages, in the UI language. The app fills them in; the zero value
 	// prints English.
 	Labels Labels `json:"-"`
+	// Style is the printable style (StyleClassic or StyleCozy). The app
+	// fills it in from its settings; the zero value, or an unknown one,
+	// prints Classic.
+	Style string `json:"-"`
 }
 
 // Labels are the fixed words printed on ticket stubs, review cards and

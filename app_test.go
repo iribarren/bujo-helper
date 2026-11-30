@@ -3007,3 +3007,22 @@ func TestSaveSettingsSavesTheThemeAndView(t *testing.T) {
 		t.Errorf("after SavePagesPrefs theme = %q, view = %+v; want light, %+v", got.Theme, got.View, view)
 	}
 }
+
+func TestPDFStyleFollowsThePrintStyleSetting(t *testing.T) {
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings(filepath.Join(t.TempDir(), "settings.json"))
+	opts := sheet.Options{Format: "stubs"}
+	page := sheet.PageSettings{Paper: "a5"}
+	if got, gotPage := a.withLabels(opts).Style, a.withPageLabels(page).Style; got != sheet.StyleClassic || gotPage != sheet.StyleClassic {
+		t.Errorf("default style = %q, %q, want Classic", got, gotPage)
+	}
+	if err := a.SaveSettings(settings.Settings{PrintStyle: "cozy"}); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	if got := a.withLabels(opts); got.Style != sheet.StyleCozy || got.Format != opts.Format {
+		t.Errorf("withLabels = %+v, want style cozy and the other options kept", got)
+	}
+	if got := a.withPageLabels(page); got.Style != sheet.StyleCozy || got.Paper != page.Paper {
+		t.Errorf("withPageLabels = %+v, want style cozy and the other settings kept", got)
+	}
+}

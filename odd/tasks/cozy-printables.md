@@ -45,7 +45,7 @@ The printables look too formal and square next to the cozy app redesign. Some us
 - Visual check: render Cozy A4 samples with `pdftoppm` (scratch).
 
 ## Tasks
-- [ ] T1 Plumbing: `Settings.PrintStyle` + `Trimmed`; `sheet.Options.Style` / `PageSettings.Style` → `pdfDoc`; app injection in `withLabels` and `withPageLabels`; a Classic byte-identical test over all Formats and PageKinds, and a Cozy-reaches-pdfDoc test. Route: delegated writer (writer trigger: settings, sheet and app files).
+- [x] T1 Plumbing: `Settings.PrintStyle` + `Trimmed`; `sheet.Options.Style` / `PageSettings.Style` → `pdfDoc`; app injection in `withLabels` and `withPageLabels`; a Classic byte-identical test over all Formats and PageKinds, and a Cozy-reaches-pdfDoc test. Route: delegated writer (writer trigger: settings, sheet and app files).
 - [ ] T2 Ornament kit in `internal/sheet/cozy.go`: palette, dashed rounded frame, washi strip, doodles, pill, dotted line, scissors hint, with colour-in variants; stream-level unit tests. Route: delegated writer.
 - [ ] T3 Cozy Print formats: stubs, review cards, polaroids, covers/crops, spines, full page, checklist. Route: delegated writer.
 - [ ] T4 Cozy Make pages part 1: shared page frame and title hooks (`buildPage`, `drawPageTitle`), then calendar, habits, moon, dot grid, conversions. Route: delegated writer.
@@ -56,5 +56,11 @@ The printables look too formal and square next to the cozy app redesign. Some us
 ## Progress
 - Feature doc created. Explorer mapped the plumbing; there is no shared draw context, and `pdfDoc` reaches every draw.
 
+- T1 done in commit `feat(settings): add printable style setting plumbing` (hash recorded by the parent). Route: delegated writer. Files: `internal/settings/settings.go` (+`PrintStyle`, `Trimmed` keeps only "cozy"), `internal/sheet/style.go` (new: `StyleClassic`, `StyleCozy`, `normStyle`), `layout.go` / `pages.go` (`Style` `json:"-"`), `pdf.go` (`pdfDoc.style` + `cozy()`), `app.go` (`printStyle()` read under `settingsMu`, set in `withLabels` / `withPageLabels`), plus tests in `settings_test.go`, `style_test.go`, `app_test.go`. Code: 9 files, +221/−5. `SaveSettings` already keeps `PrintStyle` from the incoming settings, so the T6 Settings dialog must send it.
+  - RED: `go test -tags webkit2_41 ./internal/settings/ ./internal/sheet/ .` failed to compile (undefined `PrintStyle`, `StyleClassic`, `StyleCozy`, `normStyle`, `Options.Style`, `PageSettings.Style`).
+  - GREEN: `TestTrimmedNormalizesThePrintStyle`, `TestSaveThenLoadThePrintStyle`, `TestNormStyle`, `TestClassicStyleIsByteIdentical` (every Format and PageKind; Style "", "classic", " Classic ", unknown give the zero-Style bytes), `TestStyleReachesTheDoc` (`cozy()` on every Format and PageKind) and `TestPDFStyleFollowsThePrintStyleSetting` pass. `go test -tags webkit2_41 ./...` passes (3804 tests), `go vet` is clean, `gofmt -l .` is empty.
+  - Note for T3: the Print format builders call `newPDF` themselves, so `build` sets `pdf.style` after they return. T3 must set the style before drawing, either by passing it to each builder or by having `build` make the document. `buildPage` already sets it before `draw`.
+  - Note: `TestClassicStyleIsByteIdentical` compares within the branch, against the zero Style. It cannot catch a Classic change that also changes the zero-Style output. The T7 check should compare Classic renders with `main`.
+
 ## Next step
-T1.
+T2.

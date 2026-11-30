@@ -110,6 +110,9 @@ func build(paths []string, opts Options) (*pdfDoc, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The format builders make the document, so the style is set once
+	// they return. The credits pages ignore it.
+	pdf.style = normStyle(opts.Style)
 	if err := addCredits(pdf, grid.Page, paths, opts); err != nil {
 		return nil, err
 	}
@@ -120,7 +123,15 @@ func build(paths []string, opts Options) (*pdfDoc, error) {
 // only through its Text and GetStringWidth, which make the text printable
 // first, so titles from file names and text the user types cannot carry a
 // rune the UTF-8 fonts fail on, whatever format or page kind draws them.
-type pdfDoc struct{ *fpdf.Fpdf }
+// It also carries the printable style, so draws read it without a new
+// parameter.
+type pdfDoc struct {
+	*fpdf.Fpdf
+	style string // StyleClassic or StyleCozy, normalised
+}
+
+// cozy reports whether the document prints in the Cozy style.
+func (d *pdfDoc) cozy() bool { return d.style == StyleCozy }
 
 // Text writes s, made printable, with its baseline starting at (x, y).
 func (d *pdfDoc) Text(x, y float64, s string) { d.Fpdf.Text(x, y, printable(s)) }
@@ -156,7 +167,7 @@ func newPDF(page Page) *pdfDoc {
 	pdf.SetAutoPageBreak(false, 0)
 	pdf.SetDrawColor(borderGrey, borderGrey, borderGrey)
 	pdf.SetLineWidth(borderWidth)
-	return &pdfDoc{pdf}
+	return &pdfDoc{Fpdf: pdf}
 }
 
 // buildCovers draws a cover sheet: each image in its cell as grid.Flow

@@ -1390,8 +1390,16 @@ func (a *App) preview(build func(io.Writer) error) (PreviewInfo, error) {
 	return PreviewInfo{URL: a.previews.Put(data), Pages: preview.PageCount(data)}, nil
 }
 
+// printStyle returns the saved printable style; it reads the settings
+// live, so a style saved in the UI applies to the next preview or export.
+func (a *App) printStyle() string {
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	return a.settings.PrintStyle
+}
+
 // withLabels returns opts with the stub, card and credits page labels in
-// the UI language.
+// the UI language and the printable style of the settings.
 func (a *App) withLabels(opts sheet.Options) sheet.Options {
 	opts.Labels = sheet.Labels{
 		Admit:    a.t("pdf.stubAdmit"),
@@ -1401,6 +1409,7 @@ func (a *App) withLabels(opts sheet.Options) sheet.Options {
 		Credits:  a.t("pdf.credits"),
 		Fonts:    a.t("pdf.fonts"),
 	}
+	opts.Style = a.printStyle()
 	return opts
 }
 
@@ -1408,7 +1417,8 @@ func (a *App) withLabels(opts sheet.Options) sheet.Options {
 // weekday names, moon marks, the visited map's title and caption, the habit
 // tracker's title, the quote cards' title and Wikiquote credit, the recipe
 // card words, the plant care card field labels, the kitchen conversion
-// chart's words) and the language of country names in the UI language.
+// chart's words) and the language of country names in the UI language,
+// and the printable style of the settings.
 func (a *App) withPageLabels(page sheet.PageSettings) sheet.PageSettings {
 	page.Labels = sheet.PageLabels{
 		Months:       strings.Split(a.t("pdf.months"), ","),
@@ -1445,6 +1455,7 @@ func (a *App) withPageLabels(page sheet.PageSettings) sheet.PageSettings {
 		},
 		Language: string(a.language()),
 	}
+	page.Style = a.printStyle()
 	return page
 }
 

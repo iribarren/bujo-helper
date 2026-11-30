@@ -33,6 +33,10 @@ type PageSettings struct {
 	// Labels are the fixed words kinds print, in the UI language. The app
 	// fills them in; the zero value prints English.
 	Labels PageLabels `json:"-"`
+	// Style is the printable style (StyleClassic or StyleCozy). The app
+	// fills it in from its settings; the zero value, or an unknown one,
+	// prints Classic.
+	Style string `json:"-"`
 }
 
 // PageLabels are the fixed words generated pages print, such as month
@@ -372,6 +376,7 @@ func buildPage(kind string, s PageSettings, options json.RawMessage) (*pdfDoc, e
 	}
 	l := newLettering(s.Font, s.ColourIn)
 	pdf := newPDF(paper.Page)
+	pdf.style = normStyle(s.Style)
 	if title != "" {
 		if err := l.add(pdf); err != nil {
 			return nil, err

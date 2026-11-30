@@ -38,6 +38,9 @@ type Settings struct {
 	Pages PagesPrefs `json:"pages,omitzero"`
 	// Theme is the colour theme: "" follows the system, "light" or "dark".
 	Theme string `json:"theme,omitempty"`
+	// PrintStyle is the look of printables (Print covers and Make pages):
+	// "" is Classic, "cozy" is Cozy.
+	PrintStyle string `json:"printStyle,omitempty"`
 	// View is which parts of the app are shown. The zero value shows
 	// everything.
 	View ViewPrefs `json:"view,omitzero"`
@@ -176,7 +179,8 @@ func capText(s string) string {
 
 // Trimmed returns s with surrounding whitespace removed from every value.
 // Language and Theme are also lower-cased, and an unsupported one becomes
-// "" (follow the system).
+// "" (follow the system). PrintStyle is lower-cased too, and anything but
+// "cozy" becomes "" (Classic).
 func (s Settings) Trimmed() Settings {
 	s.TMDBAPIKey = strings.TrimSpace(s.TMDBAPIKey)
 	s.IGDBClientID = strings.TrimSpace(s.IGDBClientID)
@@ -196,6 +200,11 @@ func (s Settings) Trimmed() Settings {
 		s.Theme = theme
 	default:
 		s.Theme = ""
+	}
+	if style := strings.ToLower(strings.TrimSpace(s.PrintStyle)); style == "cozy" {
+		s.PrintStyle = style
+	} else {
+		s.PrintStyle = ""
 	}
 	s.View = s.View.Trimmed()
 	return s

@@ -594,3 +594,50 @@ func TestLoadOlderFilesWithoutTheTourSeenFlagAsNotSeen(t *testing.T) {
 		t.Errorf("file = %s, want no tourSeen while the tour was not seen", b)
 	}
 }
+
+func TestTrimmedNormalizesThePrintStyle(t *testing.T) {
+	tests := []struct {
+		name, in, want string
+	}{
+		{"unset is classic", "", ""},
+		{"cozy", "cozy", "cozy"},
+		{"cozy with spaces and capitals", " Cozy\n", "cozy"},
+		{"classic by name is the default", "classic", ""},
+		{"unknown is classic", "washi", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := (Settings{PrintStyle: tt.in}).Trimmed().PrintStyle; got != tt.want {
+				t.Errorf("Trimmed PrintStyle %q = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSaveThenLoadThePrintStyle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := Save(path, Settings{PrintStyle: "cozy"}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"printStyle": "cozy"`) {
+		t.Errorf("file = %s, want a printStyle field", b)
+	}
+	got, err := Load(path)
+	if err != nil || got.PrintStyle != "cozy" {
+		t.Errorf("Load = %+v (err %v), want print style cozy", got, err)
+	}
+	// Classic is the default and is left out of the file.
+	if err := Save(path, Settings{TMDBAPIKey: "k"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, err = os.ReadFile(path); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), `"printStyle"`) {
+		t.Errorf("file = %s, want no printStyle when it is the default", b)
+	}
+}
