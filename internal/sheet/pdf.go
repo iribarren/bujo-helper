@@ -142,10 +142,22 @@ type fontChoice struct {
 func (d *pdfDoc) cozy() bool { return d.style == StyleCozy }
 
 // SetFont selects the font family in style at size points, as fpdf's
-// SetFont does, and remembers it.
+// SetFont does, and remembers it once fpdf has selected it: a font fpdf
+// rejects (or a document already in error) leaves the remembered font as
+// it was. An empty family or a zero size keeps the current one, as in
+// fpdf.
 func (d *pdfDoc) SetFont(family, style string, size float64) {
-	d.font = fontChoice{family: family, style: style, size: size}
 	d.Fpdf.SetFont(family, style, size)
+	if !d.Ok() {
+		return
+	}
+	if family == "" {
+		family = d.font.family
+	}
+	if size == 0 {
+		size = d.font.size
+	}
+	d.font = fontChoice{family: family, style: style, size: size}
 }
 
 // Text writes s, made printable, with its baseline starting at (x, y).

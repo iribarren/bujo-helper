@@ -509,3 +509,54 @@ func TestCozySnipRestoresTheFont(t *testing.T) {
 		t.Errorf("the snip leaves font %q selected, want %q", lastFont(snip), lastFont(before))
 	}
 }
+
+// A Cozy review card whose cover area is narrower than the tape shrinks
+// the tape to fit it, or leaves it out, so the tape never reaches the
+// text column; a card with no stars has no flower and does not fail.
+func TestCozyCardOrnamentsFitANarrowCoverAndNoStars(t *testing.T) {
+	card := Box{X: 10, Y: 20, W: CardWidth, H: CardHeight}
+	for _, textX := range []float64{40, 22, 17, 14, 11} {
+		c := layoutCard(card, 2.0/3)
+		c.Text.W += c.Text.X - textX
+		c.Text.X = textX
+		c.Cover = Box{X: card.X + 1, Y: c.Cover.Y, W: max(0.5, textX-cardTextGap-card.X-2), H: c.Cover.H}
+		o := cozyCardOrnaments(c)
+		if !o.HasTape {
+			if room := textX - cardTextGap - card.X - cozyInset; room >= cardTapeW {
+				t.Errorf("text at %v: no tape in %v mm of room", textX, room)
+			}
+			continue
+		}
+		tape := o.Tape.bounds()
+		if tape.X < card.X+cozyInset-fitTolerance || tape.X+tape.W > textX-cardTextGap+fitTolerance {
+			t.Errorf("text at %v: tape %v leaves the cover area", textX, tape)
+		}
+	}
+	c := layoutCard(card, 2.0/3)
+	c.Stars = nil
+	if o := cozyCardOrnaments(c); o.HasFlower {
+		t.Errorf("a card with no stars has a flower %v", o.Flower)
+	}
+}
+
+// SetFont remembers a font only when fpdf selects it: a font fpdf
+// rejects leaves the remembered font as it was.
+func TestSetFontRemembersOnlyASelectedFont(t *testing.T) {
+	pdf := newPDF(A4)
+	if err := addTextFonts(pdf); err != nil {
+		t.Fatal(err)
+	}
+	pdf.AddPage()
+	pdf.SetFont(textFont, "B", 9)
+	want := fontChoice{family: textFont, style: "B", size: 9}
+	if pdf.font != want {
+		t.Fatalf("font = %+v, want %+v", pdf.font, want)
+	}
+	pdf.SetFont("no-such-font", "", 12)
+	if pdf.Ok() {
+		t.Fatal("fpdf selected a font it does not have")
+	}
+	if pdf.font != want {
+		t.Errorf("after a rejected font, font = %+v, want %+v", pdf.font, want)
+	}
+}

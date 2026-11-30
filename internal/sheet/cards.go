@@ -112,8 +112,12 @@ func drawCozyCard(pdf *pdfDoc, l lettering, c cardParts, i int, image string, im
 	cozyFrame(pdf, c.Card, cozyFrameR)
 	drawCardContent(pdf, l, c, image, imgOpts, title, creator, label)
 	o := cozyCardOrnaments(c)
-	o.Tape.draw(pdf, cardTapeTones[i%len(cardTapeTones)], l.colourIn)
-	o.Flower.draw(pdf, cozyFlower, toneRose, l.colourIn)
+	if o.HasTape {
+		o.Tape.draw(pdf, cardTapeTones[i%len(cardTapeTones)], l.colourIn)
+	}
+	if o.HasFlower {
+		o.Flower.draw(pdf, cozyFlower, toneRose, l.colourIn)
+	}
 }
 
 // cardTapeTones are the tones of the cards' tape in turn, as the design.
@@ -130,24 +134,41 @@ const (
 
 // cozyCardDeco is where the ornaments of a Cozy review card go.
 type cozyCardDeco struct {
-	Tape   cozyTape // across the top edge of the cover
-	Flower cozySpot // right of the stars, at the end of their row
+	Tape      cozyTape // across the top edge of the cover
+	Flower    cozySpot // right of the stars, at the end of their row
+	HasTape   bool     // false when the cover area is too narrow for it
+	HasFlower bool     // false when the card has no stars
 }
+
+// cardTapeMinW is the shortest tape a card takes: a narrower cover area
+// has none.
+const cardTapeMinW = 2 * cardTapeH
 
 // cozyCardOrnaments places the ornaments of card c: the tape centred on
 // the cover's top edge, kept within the cover area so it never reaches the
-// text column or the frame, and the flower at the right end of the star
-// row, which the stars never fill.
+// text column or the frame (shortened when the area is narrower than the
+// tape, left out when it is narrower than cardTapeMinW), and the flower at
+// the right end of the star row, which the stars never fill.
 func cozyCardOrnaments(c cardParts) cozyCardDeco {
+	var o cozyCardDeco
+	left, right := c.Card.X+cozyInset, c.Text.X-cardTextGap
 	tape := cozyTape{X: c.Cover.X + c.Cover.W/2, Y: c.Cover.Y, W: cardTapeW, H: cardTapeH, Deg: cardTapeDeg}
-	half := tape.bounds().W / 2
-	lo, hi := c.Card.X+cozyInset+half, c.Text.X-cardTextGap-half
-	tape.X = max(lo, min(tape.X, hi))
-	star := c.Stars[0]
-	return cozyCardDeco{
-		Tape:   tape,
-		Flower: cozySpot{X: c.Text.X + c.Text.W - cardFlowerSize/2, Y: star.Y + star.H/2, Size: cardFlowerSize},
+	if room := right - left; tape.bounds().W > room {
+		// The bounds are |cos|·W + |sin|·H wide: the longest tape that fits.
+		sin, cos := math.Sincos(tape.Deg * math.Pi / 180)
+		tape.W = (room - math.Abs(sin)*tape.H) / math.Abs(cos)
 	}
+	if tape.W >= cardTapeMinW {
+		half := tape.bounds().W / 2
+		tape.X = max(left+half, min(tape.X, right-half))
+		o.Tape, o.HasTape = tape, true
+	}
+	if len(c.Stars) > 0 {
+		star := c.Stars[0]
+		o.Flower = cozySpot{X: c.Text.X + c.Text.W - cardFlowerSize/2, Y: star.Y + star.H/2, Size: cardFlowerSize}
+		o.HasFlower = true
+	}
+	return o
 }
 
 // drawCardContent draws what a review card holds inside its cut line: the
