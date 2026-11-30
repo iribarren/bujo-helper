@@ -686,6 +686,36 @@ describe('make pages', () => {
         expect(el('pages-export').textContent).toBe(en['print.savePdf']);
     });
 
+    it('save the PDF with Ctrl+P on Make pages only', () => {
+        const button = el<HTMLButtonElement>('pages-export');
+        const click = vi.fn();
+        const was = button.disabled;
+        button.addEventListener('click', click);
+        const ctrlP = () => {
+            const key = new KeyboardEvent('keydown', {key: 'p', ctrlKey: true, bubbles: true, cancelable: true});
+            document.body.dispatchEvent(key);
+            return key;
+        };
+        try {
+            el('tab-pages').click();
+            button.disabled = false;
+            expect(ctrlP().defaultPrevented).toBe(true);
+            expect(click).toHaveBeenCalledTimes(1);
+            // Disabled while saving: the key is still kept from the webview.
+            button.disabled = true;
+            expect(ctrlP().defaultPrevented).toBe(true);
+            expect(click).toHaveBeenCalledTimes(1);
+            el('tab-download').click();
+            button.disabled = false;
+            expect(ctrlP().defaultPrevented).toBe(false);
+            expect(click).toHaveBeenCalledTimes(1);
+        } finally {
+            button.removeEventListener('click', click);
+            button.disabled = was;
+            el('tab-download').click();
+        }
+    });
+
     it('translate the rail heading, pager tips, true-size note and Save PDF', async () => {
         const texts = () => [
             el('pages-kinds-label').textContent, el('pages-prev').title, el('pages-next').title,

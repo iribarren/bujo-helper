@@ -1011,8 +1011,9 @@ document.addEventListener('keydown', (e) => {
     cancelDownload();
 });
 
-// Ctrl/Cmd+P saves the PDF on Print covers (see shortcuts.ts).
+// Ctrl/Cmd+P saves the PDF on Print covers and Make pages (see shortcuts.ts).
 bindSaveShortcut({tab: 'print', button: byId<HTMLButtonElement>('export-pdf'), currentTab: () => appRoot.dataset.tab ?? 'download'});
+bindSaveShortcut({tab: 'pages', button: byId<HTMLButtonElement>('pages-export'), currentTab: () => appRoot.dataset.tab ?? 'download'});
 
 // Ctrl+Enter starts a download; it does nothing outside the Download tab or
 // while the Settings dialog is shown. This capture listener runs before the
