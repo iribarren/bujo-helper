@@ -93,5 +93,11 @@ Bullet journallers like cutesy stationery aesthetics; the current UI is a neutra
   - Deviations: `DisableWebViewDrop` false (Linux `gtk_drag_dest_unset` would stop both Wails' drop and the dragover overlay; the Wails runtime already cancels every file drag's default). `ErrNotCSV` is English only (`internal/i18n/catalog.go` outside the surface); the UI checks the extension first with a translated message. Retry request carries Title + Creator. Esc also stops a Try again search. New icons `info`, `alert`. Authored lines: ~1810 + ~250 (item 7) incl. ~900 test lines: over the 400-line heuristic because seven features and their tests land in one task.
   - Notes for T5–T7: toasts via `showToast` (`tone`, `actions` run then close; `timeoutMs`); call `clearToasts()` in test cleanup. Shortcut pattern (Ctrl/Cmd+P): one document `keydown` listener that bails on `defaultPrevented`, wrong `appRoot.dataset.tab`, `dialog[open]`, open font picker, focus in `.toast-stack`; `preventDefault` only when acting; `data-shortcut="Ctrl+P"` on the button for the chip; guard tests per condition. Disabled controls need no CSS for tips now.
 
+- Reviews after T1 (per work unit, consent granted each time, reliability lens, approved + acknowledged, authority burned):
+  - T2 `5641c22..cb2d121` (medium, 13 files, 1073 lines; parent spot check vitest 665/665). Advisories R3-svg-hover-title-restore and R3-disabled-pointer-events-passthrough fixed in T4 `1058e00`.
+  - T3 `cb2d121..e504f76` (medium, 13 files, 1204 lines; spot check 680/680). Advisory R3-001 (thumbs: no test for a path in both the gallery set and the download FIFO being evicted from the FIFO) → follow-up in T5.
+  - T4 `e504f76..1058e00` (medium, 19 files, 2242 lines; spot check 736/736). Advisories → follow-up in T5: R3-retry-context-overwritten-by-failed-start (main.ts:675 sets jobMediaType/jobCountry/jobFolder and clears lastDone before Start; a rejected Start leaves earlier rows retrying with the wrong context) and R3-cancelled-retry-loses-retry (a Try again stopped with Esc turns a failed row into a permanent Stopped row with no Try again and moves it from failed to cancelled).
+  - Next reviewed boundary: `1058e00`.
+
 ## Next step
-T4 review (boundary `a511115`…), then T5.
+T5 (Print covers look + Ctrl+P + export toast + T3/T4 review follow-ups).
