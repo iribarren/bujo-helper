@@ -1,0 +1,475 @@
+package sheet
+
+import (
+	"math"
+
+	"github.com/go-pdf/fpdf"
+)
+
+// The Cozy style's "washi & ink" ornament kit: a dashed rounded cut frame,
+// washi tape, doodles, label pills, dotted write-on lines and a snip hint.
+// Every helper works in mm on the current page and leaves the stroke and
+// fill state as it found it (see gstate): colours and width as they were,
+// no dash, butt caps and mitre joins, as newPDF leaves them. Ornaments with
+// a colourIn variant print as outlines on white for colouring in.
+
+// rgb is a colour of the kit, 0–255 a component.
+type rgb struct{ R, G, B int }
+
+// The kit's palette, from the design's tokens.
+var (
+	ink        = rgb{0x3D, 0x34, 0x45} // text and colour-in outlines
+	muted      = rgb{0x6E, 0x63, 0x75} // the scissors and hints
+	rose       = rgb{0xC2, 0x5E, 0x63}
+	roseSoft   = rgb{0xF7, 0xDE, 0xDB}
+	butter     = rgb{0xFB, 0xEB, 0xC0}
+	butterDeep = rgb{0xF6, 0xD8, 0x8A}
+	sage       = rgb{0xDC, 0xE8, 0xDA}
+	sageDeep   = rgb{0x9D, 0xBF, 0xA3} // sage accents (checks, rules)
+	lavender   = rgb{0xCD, 0xBF, 0xE6}
+	lavSoft    = rgb{0xE6, 0xDE, 0xF3}
+	plum       = rgb{0x8A, 0x5A, 0x7A}
+	cutLine    = rgb{0xA3, 0x96, 0xA6} // the dashed cut frame
+	ruleLine   = rgb{0xCD, 0xBF, 0xCF} // dotted write-on lines
+	hatchLine  = rgb{0xCF, 0xC6, 0xD2} // colour-in tape hatching
+	white      = rgb{0xFF, 0xFF, 0xFF}
+)
+
+// cozyTone is one of the kit's four pastel tones.
+type cozyTone int
+
+// The tones.
+const (
+	toneRose cozyTone = iota
+	toneButter
+	toneSage
+	toneLavender
+)
+
+// toneColours are the colours a tone paints with.
+type toneColours struct {
+	Tape, TapeLight rgb // washi tape stripes
+	Fill, Stroke    rgb // doodles
+	Label           rgb // pill backgrounds
+}
+
+// cozyTones gives each tone its colours.
+var cozyTones = [...]toneColours{
+	toneRose:     {Tape: rgb{0xF2, 0xB8, 0xB5}, TapeLight: rgb{0xF7, 0xCF, 0xCC}, Fill: roseSoft, Stroke: rose, Label: roseSoft},
+	toneButter:   {Tape: butterDeep, TapeLight: butter, Fill: butterDeep, Stroke: rgb{0xB8, 0x91, 0x3A}, Label: butter},
+	toneSage:     {Tape: rgb{0xB9, 0xD3, 0xBE}, TapeLight: sage, Fill: sage, Stroke: rgb{0x6E, 0x9C, 0x78}, Label: sage},
+	toneLavender: {Tape: lavender, TapeLight: lavSoft, Fill: lavender, Stroke: plum, Label: lavSoft},
+}
+
+// colours returns t's colours; an unknown tone is rose.
+func (t cozyTone) colours() toneColours {
+	if t < 0 || int(t) >= len(cozyTones) {
+		return cozyTones[toneRose]
+	}
+	return cozyTones[t]
+}
+
+// Ornament settings, mm.
+const (
+	cozyFrameWidth = 0.4 // the cut frame
+	cozyFrameR     = 4.0 // default corner radius of the cut frame
+	cozyDash       = 1.5 // dashes of the cut frame, as the quote cards
+	cozyDashSpace  = 1.0
+	cozyBand       = 1.85 // washi stripe width
+	cozyZig        = 0.19 // depth of a washi end's zigzag, × the tape height
+	cozyHatch      = 1.3  // colour-in tape hatch spacing
+	cozyHatchWidth = 0.26
+	cozyThinLine   = 0.2  // colour-in tape outline
+	cozyPillLine   = 0.32 // colour-in pill outline
+	cozyDotWidth   = 0.42 // write-on line dot diameter
+	cozyDotPitch   = 1.1  // write-on line dot spacing
+	cozySnipPt     = 11.0 // snip hint size, pt
+	cozySnipIcon   = 3.6  // snip scissors size
+	cozySnipGap    = 1.6  // between the scissors and the hint
+	// cozyViewBox is the size of the design's doodle coordinates.
+	cozyViewBox = 24.0
+	// cozyStrokeRatio is a doodle's outline width × its size: 1.4 of 24.
+	cozyStrokeRatio = 1.4 / cozyViewBox
+)
+
+// cozyHandFont is the bundled lettering font the kit's handwritten hints
+// are drawn in.
+const cozyHandFont = "patrick-hand"
+
+// gstate is the stroke and fill state an ornament saves and restores.
+type gstate struct {
+	dr, dg, db, fr, fg, fb int
+	width                  float64
+}
+
+// saveGState returns pdf's current colours and line width.
+func saveGState(pdf *pdfDoc) gstate {
+	var s gstate
+	s.dr, s.dg, s.db = pdf.GetDrawColor()
+	s.fr, s.fg, s.fb = pdf.GetFillColor()
+	s.width = pdf.GetLineWidth()
+	return s
+}
+
+// restore sets pdf's colours and width back to s, turns any dash off and
+// sets butt caps and mitre joins. fpdf cannot report the dash, caps or
+// joins, so these are reset to the defaults newPDF leaves.
+func (s gstate) restore(pdf *pdfDoc) {
+	pdf.SetDashPattern([]float64{}, 0)
+	pdf.SetLineCapStyle("butt")
+	pdf.SetLineJoinStyle("miter")
+	pdf.SetDrawColor(s.dr, s.dg, s.db)
+	pdf.SetFillColor(s.fr, s.fg, s.fb)
+	pdf.SetLineWidth(s.width)
+}
+
+// roundedRect paints b with corners of radius r (at most half a side) in
+// style. fpdf's RoundedRect opens a graphics state (q) it never closes, so
+// the kit draws its own path.
+func roundedRect(pdf *pdfDoc, b Box, r float64, style string) {
+	r = max(0, min(r, b.W/2, b.H/2))
+	k := r * (4.0 / 3 * (math.Sqrt2 - 1)) // control distance of a quarter circle
+	x1, y1, x2, y2 := b.X, b.Y, b.X+b.W, b.Y+b.H
+	pdf.MoveTo(x1+r, y1)
+	pdf.LineTo(x2-r, y1)
+	pdf.CurveBezierCubicTo(x2-r+k, y1, x2, y1+r-k, x2, y1+r)
+	pdf.LineTo(x2, y2-r)
+	pdf.CurveBezierCubicTo(x2, y2-r+k, x2-r+k, y2, x2-r, y2)
+	pdf.LineTo(x1+r, y2)
+	pdf.CurveBezierCubicTo(x1+r-k, y2, x1, y2-r+k, x1, y2-r)
+	pdf.LineTo(x1, y1+r)
+	pdf.CurveBezierCubicTo(x1, y1+r-k, x1+r-k, y1, x1+r, y1)
+	pdf.ClosePath()
+	pdf.DrawPath(style)
+}
+
+func setDraw(pdf *pdfDoc, c rgb) { pdf.SetDrawColor(c.R, c.G, c.B) }
+func setFill(pdf *pdfDoc, c rgb) { pdf.SetFillColor(c.R, c.G, c.B) }
+
+// cozyFrame strokes the cut frame around b: a dashed rounded rectangle of
+// corner radius r in the cut colour.
+func cozyFrame(pdf *pdfDoc, b Box, r float64) {
+	defer saveGState(pdf).restore(pdf)
+	setDraw(pdf, cutLine)
+	pdf.SetLineWidth(cozyFrameWidth)
+	pdf.SetDashPattern([]float64{cozyDash, cozyDashSpace}, 0)
+	roundedRect(pdf, b, r, "D")
+}
+
+// cozyPill fills b as a pill-shaped label background in tone, or, in
+// colour-in, outlines it in ink on white. Callers draw the label on it.
+func cozyPill(pdf *pdfDoc, b Box, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	r := min(b.H, b.W) / 2
+	if colourIn {
+		setFill(pdf, white)
+		setDraw(pdf, ink)
+		pdf.SetLineWidth(cozyPillLine)
+		roundedRect(pdf, b, r, "FD")
+		return
+	}
+	setFill(pdf, tone.colours().Label)
+	roundedRect(pdf, b, r, "F")
+}
+
+// cozyWriteLine draws a dotted write-on line from x1 to x2 at y: round
+// dots, zero-length dashes with round caps, in the light rule colour.
+func cozyWriteLine(pdf *pdfDoc, x1, x2, y float64) {
+	defer saveGState(pdf).restore(pdf)
+	setDraw(pdf, ruleLine)
+	pdf.SetLineWidth(cozyDotWidth)
+	pdf.SetLineCapStyle("round")
+	pdf.SetDashPattern([]float64{0, cozyDotPitch}, 0)
+	pdf.Line(x1, y, x2, y)
+}
+
+// cozyWashi draws a strip of washi tape w × h centred on (cx, cy), turned
+// deg degrees clockwise, with zigzag torn ends: two-tone stripes across
+// the strip in tone, or, in colour-in, white with hatching and a thin ink
+// outline.
+func cozyWashi(pdf *pdfDoc, cx, cy, w, h, deg float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	a := deg * math.Pi / 180
+	sin, cos := math.Sincos(a)
+	// at turns a point of the strip, centred on the origin, onto the page.
+	at := func(x, y float64) fpdf.PointType {
+		return fpdf.PointType{X: cx + x*cos - y*sin, Y: cy + x*sin + y*cos}
+	}
+	hw, hh, z := w/2, h/2, cozyZig*h
+	outline := []fpdf.PointType{
+		at(-hw, -hh), at(-hw+z, -hh/2), at(-hw, 0), at(-hw+z, hh/2), at(-hw, hh),
+		at(hw, hh), at(hw-z, hh/2), at(hw, 0), at(hw-z, -hh/2), at(hw, -hh),
+	}
+	c := tone.colours()
+	if colourIn {
+		setFill(pdf, white)
+		pdf.Polygon(outline, "F")
+		pdf.ClipPolygon(outline, false)
+		setDraw(pdf, hatchLine)
+		pdf.SetLineWidth(cozyHatchWidth)
+		// Lines rising left to right, cozyHatch apart, each cut to the
+		// strip's rectangle: (k + s, -s) for s in [-hh, hh].
+		step := cozyHatch * math.Sqrt2
+		for k := -hw - hh + step/2; k < hw+hh; k += step {
+			lo, hi := max(-hh, -hw-k), min(hh, hw-k)
+			if hi <= lo {
+				continue
+			}
+			p, q := at(k+lo, -lo), at(k+hi, -hi)
+			pdf.Line(p.X, p.Y, q.X, q.Y)
+		}
+		pdf.ClipEnd()
+		setDraw(pdf, ink)
+		pdf.SetLineWidth(cozyThinLine)
+		pdf.SetLineJoinStyle("round")
+		pdf.Polygon(outline, "D")
+		return
+	}
+	setFill(pdf, c.TapeLight)
+	pdf.Polygon(outline, "F")
+	pdf.ClipPolygon(outline, false)
+	setFill(pdf, c.Tape)
+	for x := -hw; x < hw; x += 2 * cozyBand {
+		x2 := min(x+cozyBand, hw)
+		pdf.Polygon([]fpdf.PointType{at(x, -hh), at(x2, -hh), at(x2, hh), at(x, hh)}, "F")
+	}
+	pdf.ClipEnd()
+}
+
+// cozyDoodle draws a doodle size mm square centred on (cx, cy): filled in
+// tone with a darker outline, or, in colour-in, outlined in ink on white.
+type cozyDoodle func(pdf *pdfDoc, cx, cy, size float64, tone cozyTone, colourIn bool)
+
+// svgPen draws the design's doodle paths, in its 24-unit view box, onto a
+// size mm square: it maps the coordinates and turns quadratic curves and
+// circular arcs into the cubic curves fpdf draws.
+type svgPen struct {
+	pdf        *pdfDoc
+	x0, y0, s  float64 // the square's top-left corner and mm per unit
+	curX, curY float64 // the current point, in units
+}
+
+// newPen starts a pen on the size mm square centred on (cx, cy).
+func newPen(pdf *pdfDoc, cx, cy, size float64) *svgPen {
+	return &svgPen{pdf: pdf, x0: cx - size/2, y0: cy - size/2, s: size / cozyViewBox}
+}
+
+func (p *svgPen) x(u float64) float64 { return p.x0 + u*p.s }
+func (p *svgPen) y(u float64) float64 { return p.y0 + u*p.s }
+
+func (p *svgPen) moveTo(x, y float64) {
+	p.pdf.MoveTo(p.x(x), p.y(y))
+	p.curX, p.curY = x, y
+}
+
+func (p *svgPen) lineTo(x, y float64) {
+	p.pdf.LineTo(p.x(x), p.y(y))
+	p.curX, p.curY = x, y
+}
+
+func (p *svgPen) cubicTo(x1, y1, x2, y2, x, y float64) {
+	p.pdf.CurveBezierCubicTo(p.x(x1), p.y(y1), p.x(x2), p.y(y2), p.x(x), p.y(y))
+	p.curX, p.curY = x, y
+}
+
+// quadTo draws a quadratic curve (SVG Q) as the cubic curve it equals.
+func (p *svgPen) quadTo(qx, qy, x, y float64) {
+	x0, y0 := p.curX, p.curY
+	p.cubicTo(x0+2*(qx-x0)/3, y0+2*(qy-y0)/3, x+2*(qx-x)/3, y+2*(qy-y)/3, x, y)
+}
+
+// arcTo draws a circular arc (SVG A with equal radii and no rotation) to
+// (x, y), as cubic curves of at most 90° each. A radius too small to reach
+// is scaled up, as SVG does.
+func (p *svgPen) arcTo(r float64, large, sweep bool, x, y float64) {
+	x0, y0 := p.curX, p.curY
+	dx, dy := (x0-x)/2, (y0-y)/2
+	d2 := dx*dx + dy*dy
+	if d2 == 0 {
+		return
+	}
+	if r*r < d2 {
+		r = math.Sqrt(d2)
+	}
+	coef := math.Sqrt(math.Max(0, (r*r-d2)/d2))
+	if large == sweep {
+		coef = -coef
+	}
+	cx, cy := coef*dy+(x0+x)/2, -coef*dx+(y0+y)/2
+	a0 := math.Atan2(y0-cy, x0-cx)
+	da := math.Atan2(y-cy, x-cx) - a0
+	if sweep && da < 0 {
+		da += 2 * math.Pi
+	} else if !sweep && da > 0 {
+		da -= 2 * math.Pi
+	}
+	n := int(math.Ceil(math.Abs(da) / (math.Pi / 2)))
+	step := da / float64(n)
+	k := 4.0 / 3 * math.Tan(step/4)
+	for i := range n {
+		a, b := a0+float64(i)*step, a0+float64(i+1)*step
+		sa, ca := math.Sincos(a)
+		sb, cb := math.Sincos(b)
+		ex, ey := cx+r*cb, cy+r*sb
+		if i == n-1 {
+			ex, ey = x, y
+		}
+		p.cubicTo(cx+r*ca-k*r*sa, cy+r*sa+k*r*ca, cx+r*cb+k*r*sb, cy+r*sb-k*r*cb, ex, ey)
+	}
+}
+
+// circle draws a circle of radius r units centred on (x, y).
+func (p *svgPen) circle(x, y, r float64, style string) {
+	p.pdf.Circle(p.x(x), p.y(y), r*p.s, style)
+}
+
+// closeAndPaint closes the path and paints it in style.
+func (p *svgPen) closeAndPaint(style string) {
+	p.pdf.ClosePath()
+	p.pdf.DrawPath(style)
+}
+
+// doodleInk sets pdf up for a doodle of size mm: round joins and caps,
+// the outline width, and fill and stroke, or white and ink in colour-in.
+func doodleInk(pdf *pdfDoc, size float64, fill, stroke rgb, colourIn bool) {
+	pdf.SetLineJoinStyle("round")
+	pdf.SetLineCapStyle("round")
+	pdf.SetLineWidth(max(cozyThinLine, size*cozyStrokeRatio))
+	if colourIn {
+		fill, stroke = white, ink
+	}
+	setFill(pdf, fill)
+	setDraw(pdf, stroke)
+}
+
+// cozySparkle draws a four-point sparkle with curved sides.
+func cozySparkle(pdf *pdfDoc, cx, cy, size float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	c := tone.colours()
+	doodleInk(pdf, size, c.Fill, c.Stroke, colourIn)
+	p := newPen(pdf, cx, cy, size)
+	p.moveTo(12, 2.5)
+	p.quadTo(13.2, 10.8, 21.5, 12)
+	p.quadTo(13.2, 13.2, 12, 21.5)
+	p.quadTo(10.8, 13.2, 2.5, 12)
+	p.quadTo(10.8, 10.8, 12, 2.5)
+	p.closeAndPaint("FD")
+}
+
+// cozyHeart draws a heart.
+func cozyHeart(pdf *pdfDoc, cx, cy, size float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	c := tone.colours()
+	doodleInk(pdf, size, c.Fill, c.Stroke, colourIn)
+	p := newPen(pdf, cx, cy, size)
+	p.moveTo(12, 20.5)
+	p.cubicTo(12, 20.5, 3.5, 15.2, 3.5, 9.2)
+	p.arcTo(4.3, false, true, 12, 7.4)
+	p.arcTo(4.3, false, true, 20.5, 9.2)
+	p.cubicTo(20.5, 15.2, 12, 20.5, 12, 20.5)
+	p.closeAndPaint("FD")
+}
+
+// cozyStarPoints is the design's five-point star.
+var cozyStarPoints = [][2]float64{
+	{12, 3.2}, {14.6, 8.6}, {20.5, 9.4}, {16.2, 13.4}, {17.3, 19.3},
+	{12, 16.5}, {6.7, 19.3}, {7.8, 13.4}, {3.5, 9.4}, {9.4, 8.6},
+}
+
+// cozyStar draws a five-point star.
+func cozyStar(pdf *pdfDoc, cx, cy, size float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	c := tone.colours()
+	doodleInk(pdf, size, c.Fill, c.Stroke, colourIn)
+	p := newPen(pdf, cx, cy, size)
+	for i, pt := range cozyStarPoints {
+		if i == 0 {
+			p.moveTo(pt[0], pt[1])
+		} else {
+			p.lineTo(pt[0], pt[1])
+		}
+	}
+	p.closeAndPaint("FD")
+}
+
+// cozyFlower draws a five-petal flower: petals in tone around a butter
+// centre (a rose centre on a butter flower).
+func cozyFlower(pdf *pdfDoc, cx, cy, size float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	c := tone.colours()
+	doodleInk(pdf, size, c.Fill, c.Stroke, colourIn)
+	p := newPen(pdf, cx, cy, size)
+	for _, pt := range [][2]float64{{12, 7}, {16.8, 10.5}, {14.9, 16.1}, {9.1, 16.1}, {7.2, 10.5}} {
+		p.circle(pt[0], pt[1], 3.6, "FD")
+	}
+	centre := toneButter
+	if tone == toneButter {
+		centre = toneRose
+	}
+	cc := centre.colours()
+	doodleInk(pdf, size, cc.Fill, cc.Stroke, colourIn)
+	p.circle(12, 12, 2.6, "FD")
+}
+
+// cozyLeaf draws a leaf with its vein.
+func cozyLeaf(pdf *pdfDoc, cx, cy, size float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	c := tone.colours()
+	doodleInk(pdf, size, c.Fill, c.Stroke, colourIn)
+	p := newPen(pdf, cx, cy, size)
+	p.moveTo(5, 19)
+	p.cubicTo(5, 10.5, 10.5, 5, 19, 5)
+	p.cubicTo(19, 13.5, 13.5, 19, 5, 19)
+	p.closeAndPaint("FD")
+	p.moveTo(5, 19)
+	p.lineTo(14, 10)
+	pdf.DrawPath("D")
+}
+
+// cozyMoon draws a crescent moon.
+func cozyMoon(pdf *pdfDoc, cx, cy, size float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	c := tone.colours()
+	doodleInk(pdf, size, c.Fill, c.Stroke, colourIn)
+	p := newPen(pdf, cx, cy, size)
+	p.moveTo(15.5, 3.8)
+	p.arcTo(8.5, true, false, 20.2, 15.6)
+	p.arcTo(7, false, true, 15.5, 3.8)
+	p.closeAndPaint("FD")
+}
+
+// cozyScissors draws open scissors in the muted ink, never filled, so tone
+// and colourIn change nothing; it is a cozyDoodle like the others.
+func cozyScissors(pdf *pdfDoc, cx, cy, size float64, _ cozyTone, _ bool) {
+	defer saveGState(pdf).restore(pdf)
+	doodleInk(pdf, size, white, muted, false)
+	p := newPen(pdf, cx, cy, size)
+	p.circle(6, 6, 2.6, "D")
+	p.circle(6, 18, 2.6, "D")
+	p.moveTo(8.2, 7.6)
+	p.lineTo(20, 18)
+	p.moveTo(8.2, 16.4)
+	p.lineTo(20, 6)
+	pdf.DrawPath("D")
+}
+
+// cozySnip draws the snip hint centred in page's bottom margin: scissors
+// and text in muted Patrick Hand. It registers the font, and leaves it
+// selected (fpdf cannot report the font to restore), so callers set their
+// font before drawing text, as every draw does; the text colour is
+// restored.
+func cozySnip(pdf *pdfDoc, page Page, text string) error {
+	if err := addLetteringFont(pdf, LetteringFont(cozyHandFont)); err != nil {
+		return err
+	}
+	tr, tg, tb := pdf.GetTextColor()
+	defer pdf.SetTextColor(tr, tg, tb)
+	pdf.SetFont(cozyHandFont, "", cozySnipPt)
+	textW := pdf.GetStringWidth(text)
+	left := (page.Width - cozySnipIcon - cozySnipGap - textW) / 2
+	mid := page.Height - MinMargin/2
+	cozyScissors(pdf, left+cozySnipIcon/2, mid, cozySnipIcon, toneRose, false)
+	pdf.SetTextColor(muted.R, muted.G, muted.B)
+	pdf.Text(left+cozySnipIcon+cozySnipGap, baseline(mid-lineHeight(cozySnipPt)/2, cozySnipPt), text)
+	return nil
+}
