@@ -187,7 +187,8 @@ The printables look too formal and square next to the cozy app redesign. Some us
     - PDFs and the 60 dpi PNGs: `/tmp/claude-1001/-home-aritz-projects-bujo-helper/ba1c66ea-502a-4bec-9a88-ecfe105dd7e5/scratchpad/t7/samples/`. They cover stubs, review cards, polaroids, bold quotes, recipes with and without a photo, plants, the month calendar, habits, moon, dot grid, conversions, the visited map, the Spanish calendar, the Colour-in calendar and Classic stubs.
     - The covers and photos are generated striped or gradient PNGs.
     - Checked at 60 dpi and in 150–200 dpi zooms: the Spanish trim hint, the stubs, and the colour and Colour-in calendar titles. Nothing overlaps.
-  - Whole-branch review and the user's GUI check are pending.
+  - Whole-branch review main..feb305b (45 files, 6142 lines): consent granted; START refused with `lens_context_budget_exceeded`, and no authority was created. That stop is terminal and asks for smaller candidates, which this branch already has: every code slice was reviewed and acknowledged (d63b26c..bbd6adf, bbd6adf..9a423d3, 9a423d3..70d1194, 70d1194..e714ef9, e714ef9..e840ec6). The last slice, e840ec6..feb305b (a test and docs, 150 lines), was assessed medium, `under_budget`, not due.
+  - The user's GUI check is pending.
 
 ## Next step
-Whole-branch review, then the user's GUI check, then a local `--no-ff` merge on the user's word.
+The user's GUI check, then a local `--no-ff` merge on the user's word.
