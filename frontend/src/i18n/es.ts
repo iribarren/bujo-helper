@@ -101,6 +101,7 @@ export const es: Messages = {
     'toast.notSearched_other': '{n} sin buscar',
     'toast.pdfSaved': 'PDF guardado',
     'toast.pdfDetail': '{file}: {items} en {pages}',
+    'toast.pageDetail': '{file}: {pages}',
 
     // Per-item status: icon labels and reasons by code (Go: ItemEvent.Code).
     'status.pending': 'pendiente',
@@ -194,7 +195,6 @@ export const es: Messages = {
     'print.viewPreview': 'Vista previa',
     'print.gallery': 'Portadas de la carpeta',
     'print.openPdf': 'Abrir PDF',
-    'print.exportPdf': 'Exportar PDF…',
     'print.selected_one': '{n} seleccionada',
     'print.selected_other': '{n} seleccionadas',
     'print.pages_one': '{n} página',
@@ -237,7 +237,7 @@ export const es: Messages = {
     'print.cropNote': 'Las portadas se recortan desde el centro a la misma forma.',
 
     // Make pages tab.
-    'pages.kinds': 'Página',
+    'pages.kinds': 'Elige una página',
     'pages.preview': 'Vista previa',
     'pages.paperTitle': 'Papel en el que imprimes. La página se ajusta para llenarlo.',
     'pages.cutTitle': 'Cómo se prepara la página para recortarla. Borde: una fina línea gris sobre la línea de corte. Sangrado + marcas de corte: marcas en las esquinas. Ninguno: sin líneas de corte.',
@@ -353,6 +353,16 @@ export const es: Messages = {
     'pages.saved': 'Guardado {file}: {pages}',
     'pages.savedFile': 'Guardado {file}',
     'pages.errKinds': 'No se han podido cargar los tipos de página: {error}',
+    'pages.printNote': 'Se imprime a tamaño real. Marca «Tamaño real» en el diálogo de impresión.',
+    'pages.kindTip.dotgrid': 'Una página de puntos en blanco para lo que quieras',
+    'pages.kindTip.moon': 'Las fases de la luna por día, por mes o del año entero',
+    'pages.kindTip.calendar': 'Un mes de un vistazo con espacio para escribir',
+    'pages.kindTip.habits': 'Una casilla por hábito para cada día del mes',
+    'pages.kindTip.quotes': 'Tarjetas con citas que encuentres o escribas tú',
+    'pages.kindTip.map': 'Un mapa para colorear los lugares en los que has estado',
+    'pages.kindTip.recipes': 'Fichas con ingredientes y pasos',
+    'pages.kindTip.conversions': 'Tazas, gramos y cucharas de un vistazo',
+    'pages.kindTip.plants': 'Luz, riego y notas de cuidado para cada planta',
 
     // Rotulación (Imprimir portadas, Crear páginas): fuente y Para colorear.
     'lettering.font': 'Fuente',

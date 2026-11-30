@@ -244,13 +244,16 @@
 
     <div id="panel-pages" class="panel split" role="tabpanel" aria-labelledby="tab-pages" hidden>
     <section class="column kinds-column">
-        <p id="pages-kinds-label" class="kinds-heading" data-i18n="pages.kinds">Page</p>
+        <p id="pages-kinds-label" class="kinds-heading" data-i18n="pages.kinds">Pick a page</p>
         <div id="pages-kinds" class="kind-list" role="radiogroup" aria-labelledby="pages-kinds-label"
              aria-orientation="vertical"></div>
     </section>
 
     <section id="pages-options" class="column side pages-options">
-        <h2 id="pages-kind-title" class="kind-title"></h2>
+        <div class="kind-head">
+            <h2 id="pages-kind-title" class="kind-title"></h2>
+            <p id="pages-kind-desc" class="kind-desc" hidden></p>
+        </div>
         <div id="pages-form"></div>
         <!-- Page and Lettering: rendered by fieldsets.ts. -->
     </section>
@@ -259,11 +262,11 @@
         <div class="preview-head">
             <h2 class="preview-title" data-i18n="pages.preview">Preview</h2>
             <div class="pager">
-                <button id="pages-prev" class="pager-button" type="button" disabled aria-label="Previous page"
-                        data-i18n-aria-label="preview.prev" data-i18n-title="preview.prev">‹</button>
-                <span id="pages-count" class="muted" aria-live="polite"></span>
-                <button id="pages-next" class="pager-button" type="button" disabled aria-label="Next page"
-                        data-i18n-aria-label="preview.next" data-i18n-title="preview.next">›</button>
+                <button id="pages-prev" class="icon-button" type="button" disabled aria-label="Previous page"
+                        data-icon="chevron-left" data-i18n-aria-label="preview.prev" data-i18n-title="preview.prev"></button>
+                <span id="pages-count" class="pager-count" aria-live="polite"></span>
+                <button id="pages-next" class="icon-button" type="button" disabled aria-label="Next page"
+                        data-icon="chevron-right" data-i18n-aria-label="preview.next" data-i18n-title="preview.next"></button>
             </div>
         </div>
         <div class="page-well">
@@ -271,11 +274,15 @@
             <div id="pages-sheet" class="page-sheet" aria-hidden="true"></div>
             <p id="pages-preview-message" class="preview-message" role="status" hidden></p>
         </div>
-        <footer class="footer">
-            <span id="pages-status" class="muted" aria-live="polite"></span>
+        <footer class="footer pages-footer">
+            <div class="print-notes">
+                <span id="pages-print-note" class="muted" data-i18n="pages.printNote">Prints at true size. Check “Actual size” in your print dialog.</span>
+                <span id="pages-status" class="muted" aria-live="polite"></span>
+            </div>
             <div class="row">
                 <button id="pages-open-pdf" type="button" hidden data-i18n="print.openPdf">Open PDF</button>
-                <button id="pages-export" class="primary" type="button" disabled data-i18n="print.exportPdf">Export PDF…</button>
+                <button id="pages-export" class="primary" type="button" disabled data-icon="printer"
+                        data-i18n-title="print.savePdfTitle" data-shortcut="Ctrl+P"><span data-i18n="print.savePdf">Save PDF</span></button>
             </div>
         </footer>
     </section>

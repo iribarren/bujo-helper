@@ -245,6 +245,8 @@
     --banner-bg: #fdf1ef;
     --banner-border: #f2b8b5;
     --track: #efe4d6;
+    /* The preview well under a taped page. */
+    --well: #efe6d9;
     /* The tick sticker of a gallery cover that is not picked. */
     --badge-off: #d9cfc3;
     /* The cover art of the format sketches and the empty gallery doodle
@@ -343,6 +345,7 @@
     --banner-bg: #3e2730;
     --banner-border: #6e3e48;
     --track: #3a3344;
+    --well: #221e28;
     --badge-off: #574d64;
     --art-night: #5a5070;
     --page: #ece5da;
@@ -412,6 +415,7 @@
         --banner-bg: #3e2730;
         --banner-border: #6e3e48;
         --track: #3a3344;
+        --well: #221e28;
         --badge-off: #574d64;
         --art-night: #5a5070;
         --page: #ece5da;
@@ -2221,7 +2225,8 @@ textarea {
 
 /* Text for screen readers only, e.g. a caption the layout already shows. */
 .visually-hidden,
-#print-group-page > legend {
+#print-group-page > legend,
+#pages-group-page > legend {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2243,14 +2248,16 @@ textarea {
     background: transparent;
 }
 
-#panel-print .print-options .group {
+#panel-print .print-options .group,
+#panel-pages .pages-options .group {
     gap: 14px;
     padding: 0;
     border: none;
     border-radius: 0;
 }
 
-#panel-print .print-options .group > legend {
+#panel-print .print-options .group > legend,
+#panel-pages .pages-options .group > legend {
     float: left;
     width: 100%;
     margin-bottom: 8px;
@@ -2263,7 +2270,8 @@ textarea {
     font: 600 18px/1.3 var(--font-display) !important;
 }
 
-#panel-print .print-options .field {
+#panel-print .print-options .field,
+#panel-pages .pages-options .field {
     gap: 6px;
     font-size: 14px;
     font-weight: 700;
@@ -2376,7 +2384,8 @@ textarea {
 .sketch .s-plum { stroke: var(--plum); }
 
 /* Lettering: a dashed paper card with the header in the chosen font. */
-#panel-print .print-options .lettering-card {
+#panel-print .print-options .lettering-card,
+#panel-pages .pages-options .lettering-card {
     position: relative;
     padding: 14px;
     border: 1.5px dashed var(--border-strong);
@@ -2633,7 +2642,8 @@ textarea {
     font-size: 13px;
 }
 
-#export-pdf {
+#export-pdf,
+#pages-export {
     height: 52px;
     padding: 0 24px;
     font-size: 16px;
@@ -2642,69 +2652,146 @@ textarea {
 /* --- make pages --- */
 
 #panel-pages {
-    grid-template-columns: 196px 320px minmax(0, 1fr);
+    grid-template-columns: minmax(200px, 236px) minmax(300px, 360px) minmax(0, 1fr);
+    gap: 22px;
 }
 
+/* The kinds rail: a paper-tinted card under a handwritten heading. */
 .kinds-column {
-    gap: 6px;
+    gap: 10px;
+    padding: 14px 10px;
+    border-radius: 18px;
+    background: var(--surface-soft);
+    overflow-y: auto;
 }
 
 .kinds-heading {
-    margin: 4px 0 0 10px;
-    font-size: 12px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    margin: 0 6px;
+    font: 700 22px/1.2 var(--font-hand);
+    color: var(--plum);
 }
 
-/* Page kinds: one row each, marked with a dot; the selected one like a
-   selected media type. */
+/* Page kinds: one 48 px row each, an icon tile then the name; the
+   selected one sage. */
 .kind-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
 }
 
 .kind-list .radio-button {
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 40px;
-    padding: 0 10px;
-    border-color: transparent;
+    gap: 12px;
+    flex: none;
+    height: auto;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1.5px solid transparent;
+    border-radius: 14px;
     background: transparent;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
     text-align: left;
+    white-space: normal;
 }
 
-.kind-list .radio-button::before {
-    content: "";
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--border);
+.kind-list .radio-button:hover:not(:disabled) {
+    background: var(--paper-tint);
 }
 
 .kind-list .radio-button[aria-checked="true"] {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    font-weight: 600;
+    border-color: var(--sage);
+    background: var(--sage-soft);
+    color: var(--sage-text);
 }
 
-.kind-list .radio-button[aria-checked="true"]::before {
-    background: var(--accent);
+.kind-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 1.5px 0 var(--border-strong);
+    color: var(--plum);
+}
+
+.kind-list .radio-button[aria-checked="true"] .kind-icon {
+    color: var(--sage-ink);
+}
+
+/* The options sit on the panel itself, as in the canvas and Print
+   covers: the kind's name and description, its form, then Page and
+   Lettering. */
+#panel-pages .pages-options {
+    gap: 18px;
+    padding: 6px 6px 4px 4px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+
+.kind-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
 .kind-title {
     margin: 0;
-    font-size: 17px;
-    font-weight: 700;
+    font: 600 22px/1.25 var(--font-display);
+}
+
+.kind-desc {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
 }
 
 .kind-form {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
+}
+
+.kind-form .field {
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+/* Multi-line lists (habits, countries, quotes, ingredients, steps,
+   notes): ruled like the Download list, one line a row, the lines
+   scrolling with the text. */
+.kind-form .field textarea {
+    padding: 0 14px;
+    background-color: var(--surface);
+    background-image: repeating-linear-gradient(to bottom, transparent 0 29px, var(--border-soft) 29px 30px);
+    background-attachment: local;
+    font: 600 15px/30px var(--font);
+    color: var(--text);
+    white-space: pre-wrap;
+}
+
+.kind-form .field textarea::placeholder {
+    color: var(--muted);
+}
+
+.kind-form .field .field-hint {
+    font-size: 12px;
+}
+
+/* Hints under a bold caption stay regular, e.g. Colour-in's. */
+#panel-print .print-options .field-hint,
+#panel-pages .pages-options .field-hint {
+    font-weight: 400;
 }
 
 /* Two fields side by side in a kind's form, e.g. Month and Year; the
@@ -3140,15 +3227,13 @@ textarea {
 .preview-head {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
 .preview-title {
     flex: 1;
     margin: 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
+    font: 600 18px/1.3 var(--font-display);
 }
 
 /* Gallery | Preview, at the start of the Print covers toolbar. */
@@ -3176,9 +3261,19 @@ textarea {
     line-height: 1;
 }
 
-/* A grey well with the page centred in it, as large as fits, in the
+/* "Page X of N" between Make pages' 44 px chevron buttons. */
+.pager-count {
+    min-width: 52px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    text-align: center;
+}
+
+/* A warm well with the page centred in it, as large as fits, in the
    paper's proportions (--page-ratio, width / height, set by pages.ts and
-   preview.ts). */
+   preview.ts): taped down a little askew, with a sage washi strip over
+   its top edge (Make pages and Print covers' Preview). */
 .page-well {
     position: relative;
     flex: 1 1 auto;
@@ -3186,18 +3281,38 @@ textarea {
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius);
-    background: var(--track);
+    border-radius: 18px;
+    background: var(--well);
     container-type: size;
 }
 
 .page-sheet {
     --page-ratio: 0.7071;
-    width: min(calc(100cqw - 48px), calc((100cqh - 48px) * var(--page-ratio)));
+    position: relative;
+    width: min(calc(100cqw - 56px), calc((100cqh - 56px) * var(--page-ratio)));
     aspect-ratio: var(--page-ratio);
+    border-radius: 4px;
     background: var(--page);
-    box-shadow: 0 2px 10px var(--page-shadow);
-    overflow: hidden;
+    box-shadow: 0 14px 30px var(--page-shadow);
+    transform: rotate(-1deg);
+}
+
+/* The washi strip: decoration only (generated content, and the sheet is
+   aria-hidden). The sheet does not clip, so the strip can overhang it;
+   the canvas keeps to the sheet's corners itself. */
+.page-sheet::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: -12px;
+    left: 50%;
+    width: 100px;
+    height: 24px;
+    margin-left: -50px;
+    background: repeating-linear-gradient(-45deg, var(--sage) 0 7px, var(--sage-stripe) 7px 14px);
+    opacity: 0.9;
+    transform: rotate(2deg);
+    pointer-events: none;
 }
 
 /* The drawn page; drawn at the sheet's size in device pixels. */
@@ -3205,8 +3320,19 @@ textarea {
     display: block;
     width: 100%;
     height: 100%;
+    border-radius: inherit;
     object-fit: contain;
     transition: opacity 0.15s;
+}
+
+/* Save PDF, with the true-size note or the last saved PDF before it. */
+.pages-footer {
+    flex-wrap: wrap;
+}
+
+/* The note wraps beside Save PDF rather than pushing it down. */
+.pages-footer .print-notes {
+    flex: 1 1 240px;
 }
 
 /* Dim the page while a newer one renders. */
@@ -3310,6 +3436,8 @@ textarea {
     .logo,
     .washi,
     .washi.tilt-right,
+    .page-sheet,
+    .page-sheet::before,
     .sticker-ok,
     .sticker-failed {
         transform: none;

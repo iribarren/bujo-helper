@@ -116,6 +116,7 @@ export const en = {
     'toast.notSearched_other': '{n} not searched',
     'toast.pdfSaved': 'PDF saved',
     'toast.pdfDetail': '{file}: {items} on {pages}',
+    'toast.pageDetail': '{file}: {pages}',
 
     // Per-item status: icon labels and reasons by code (Go: ItemEvent.Code).
     'status.pending': 'pending',
@@ -212,7 +213,6 @@ export const en = {
     'print.viewPreview': 'Preview',
     'print.gallery': 'Covers in the folder',
     'print.openPdf': 'Open PDF',
-    'print.exportPdf': 'Export PDF…',
     'print.selected_one': '{n} selected',
     'print.selected_other': '{n} selected',
     'print.pages_one': '{n} page',
@@ -255,7 +255,7 @@ export const en = {
     'print.cropNote': 'Covers are centre-cropped to the same shape.',
 
     // Make pages tab.
-    'pages.kinds': 'Page',
+    'pages.kinds': 'Pick a page',
     'pages.preview': 'Preview',
     'pages.paperTitle': 'Paper you print on. The page is laid out to fill it.',
     'pages.cutTitle': 'How the page is prepared for cutting. Border: a thin grey line on the cut line. Bleed + crop marks: marks at the corners. None: no cut lines.',
@@ -371,6 +371,17 @@ export const en = {
     'pages.saved': 'Saved {file}: {pages}',
     'pages.savedFile': 'Saved {file}',
     'pages.errKinds': 'Could not load page kinds: {error}',
+    'pages.printNote': 'Prints at true size. Check “Actual size” in your print dialog.',
+    // A page kind's tooltip and the line under its title: "pages.kindTip.<kind ID>".
+    'pages.kindTip.dotgrid': 'A blank dotted page for anything',
+    'pages.kindTip.moon': 'Moon phases by day, month or the whole year',
+    'pages.kindTip.calendar': 'A month at a glance with space to write',
+    'pages.kindTip.habits': 'A box for every habit, every day of the month',
+    'pages.kindTip.quotes': 'Cards with quotes you find or write yourself',
+    'pages.kindTip.map': 'A map to colour in the places you have been',
+    'pages.kindTip.recipes': 'Cards with ingredients and steps',
+    'pages.kindTip.conversions': 'Cups, grams and spoons at a glance',
+    'pages.kindTip.plants': 'Light, water and care notes for each plant',
 
     // Lettering controls (Print covers, Make pages): the font picker and
     // Colour-in. Fonts, style groups and badges are keyed by Go's IDs.

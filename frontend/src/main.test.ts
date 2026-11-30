@@ -678,6 +678,27 @@ describe('make pages', () => {
         el<HTMLInputElement>('output-dir').value = '/out';
         expect(await exportDir()).toBe('/out');
     });
+
+    it('draw the pager chevrons and the Save PDF printer as icons', () => {
+        for (const id of ['pages-prev', 'pages-next', 'pages-export']) {
+            expect(el(id).querySelector(':scope > svg.icon'), id).not.toBeNull();
+        }
+        expect(el('pages-export').textContent).toBe(en['print.savePdf']);
+    });
+
+    it('translate the rail heading, pager tips, true-size note and Save PDF', async () => {
+        const texts = () => [
+            el('pages-kinds-label').textContent, el('pages-prev').title, el('pages-next').title,
+            el('pages-print-note').textContent, el('pages-export').textContent, el('pages-export').title,
+        ];
+        expect(texts()).toEqual([en['pages.kinds'], en['preview.prev'], en['preview.next'], en['pages.printNote'], en['print.savePdf'], en['print.savePdfTitle']]);
+        await useLanguage('es');
+        try {
+            expect(texts()).toEqual([es['pages.kinds'], es['preview.prev'], es['preview.next'], es['pages.printNote'], es['print.savePdf'], es['print.savePdfTitle']]);
+        } finally {
+            await useLanguage('en');
+        }
+    });
 });
 
 describe('view', () => {
