@@ -824,7 +824,7 @@ Open items found during the reviews of Parts 1–3 (see the feature documents in
 
 # Part 5: Look and feel
 
-## 42. [x] Cozy "washi & ink" redesign (branch `feat/cozy-redesign`; merge hash added at merge)
+## 42. [x] Cozy "washi & ink" redesign (01ba513)
 
 **Why:** bullet journallers like cosy stationery; the app had a neutral system look with native `title` hints only. The user approved a design canvas (Download, Print covers, Make pages and a style tile) and asked for a faithful implementation plus the features it proposed.
 
