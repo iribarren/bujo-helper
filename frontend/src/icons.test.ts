@@ -8,7 +8,7 @@ describe('icons', () => {
     it('include the header, tab, action and media type icons', () => {
         const wanted = [
             'download', 'printer', 'pencil', 'question', 'sliders', 'folder', 'upload', 'refresh', 'more',
-            'check', 'close', 'search', 'arrow-right', 'chevron-left', 'chevron-right', 'lightbulb',
+            'check', 'close', 'search', 'arrow-right', 'chevron-left', 'chevron-right', 'info', 'alert', 'lightbulb',
             'books', 'movies', 'tv', 'albums', 'games', 'anime', 'manga', 'artworks', 'places', 'nature',
             'products', 'boardgames', 'podcasts',
         ];

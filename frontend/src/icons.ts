@@ -24,6 +24,8 @@ const ICONS = {
     'arrow-right': '<path d="M5 12h14M13 6l6 6-6 6"/>',
     'chevron-left': '<path d="M15 6l-6 6 6 6"/>',
     'chevron-right': '<path d="M9 6l6 6-6 6"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".7"/>',
+    alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.2"/>',
     lightbulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
 
     // Media types, keyed by their Go ID.

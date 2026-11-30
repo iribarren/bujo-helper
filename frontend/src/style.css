@@ -200,6 +200,16 @@
     --tooltip-text: var(--surface);
     --tooltip-kbd: var(--ink-soft);
     --tooltip-shadow: 0 8px 20px rgba(61, 52, 69, 0.22);
+    /* The toast: an ink card like the tooltip, a softer detail line, rose
+       text buttons, and a badge per tone (the same in both themes). */
+    --toast-soft: #d9cfc4;
+    --toast-action: #f7c5c7;
+    --toast-ok: #9dc4a6;
+    --toast-ok-ink: #24472f;
+    --toast-info: #cdbfe6;
+    --toast-info-ink: #3b2d66;
+    --toast-error: #f2b8b5;
+    --toast-error-ink: #7e3439;
     /* The other stationery colours: a fill, its soft variant, the text on
        the soft variant, and (butter, sage) a darker ink for icons. */
     --butter: #f6d88a;
@@ -290,6 +300,8 @@
     --primary-shadow: #b86e73;
     --primary-text: #2a1e24;
     --tooltip-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    --toast-soft: #574c60;
+    --toast-action: #a94c52;
     --butter: #e8c770;
     --butter-soft: #4a3f26;
     --butter-border: #6e5e34;
@@ -356,6 +368,8 @@
         --primary-shadow: #b86e73;
         --primary-text: #2a1e24;
         --tooltip-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+        --toast-soft: #574c60;
+        --toast-action: #a94c52;
         --butter: #e8c770;
         --butter-soft: #4a3f26;
         --butter-border: #6e5e34;
@@ -728,6 +742,135 @@ input[readonly] {
     bottom: 100%;
     border-top-color: transparent;
     border-bottom-color: var(--tooltip-bg);
+}
+
+/* --- toasts --- */
+
+/* The toasts' stack, at the bottom centre above the page, newest last. */
+.toast-stack {
+    position: fixed;
+    z-index: 900;
+    left: 50%;
+    bottom: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: min(460px, calc(100vw - 32px));
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.toast-stack:empty {
+    display: none;
+}
+
+.toast {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 10px 12px 14px;
+    border-radius: 16px;
+    background: var(--tooltip-bg);
+    color: var(--tooltip-text);
+    box-shadow: 0 10px 24px rgba(61, 52, 69, 0.25);
+    pointer-events: auto;
+    animation: toast-in 0.18s ease-out;
+}
+
+.toast-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--toast-ok);
+    color: var(--toast-ok-ink);
+}
+
+.toast-ok .toast-badge .icon {
+    stroke-width: 3;
+}
+
+.toast-info .toast-badge {
+    background: var(--toast-info);
+    color: var(--toast-info-ink);
+}
+
+.toast-error .toast-badge {
+    background: var(--toast-error);
+    color: var(--toast-error-ink);
+}
+
+.toast-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.toast-message {
+    font-weight: 800;
+}
+
+.toast-detail {
+    color: var(--toast-soft);
+}
+
+/* Text buttons on the ink card: rose words, no box. */
+.toast button.toast-action,
+.toast button.toast-close {
+    flex: none;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--toast-action);
+    font: 800 14px var(--font);
+    cursor: pointer;
+}
+
+.toast button.toast-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+    color: var(--toast-soft);
+}
+
+.toast button.toast-action:hover,
+.toast button.toast-close:hover {
+    background: color-mix(in srgb, var(--tooltip-text) 12%, transparent);
+    box-shadow: none;
+    transform: none;
+}
+
+.toast button:focus-visible {
+    outline: 2px solid var(--toast-action);
+    outline-offset: 1px;
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast {
+        animation: none;
+    }
 }
 
 /* A shortcut keycap, e.g. Ctrl, Enter. */
