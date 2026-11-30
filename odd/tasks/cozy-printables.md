@@ -166,5 +166,28 @@ The printables look too formal and square next to the cozy app redesign. Some us
   - Verification (after part C): `go test -tags webkit2_41 ./...` 4159 passed; `go vet -tags webkit2_41 ./...` clean; `gofmt -l .` empty; `npx tsc --noEmit` no errors; `npx vitest run` 25 files, 860 tests passed; `wails build -tags webkit2_41` built; `git diff --summary` shows no mode changes.
   - Deviations: card pages (quotes, recipes and plants at card size) keep the snip wording, framed pages use the trim wording; edge ornaments give way to a long hint. The page-size recipes and plants count as framed pages. Found and fixed before the Part C commit: the first `a8c4a2c` used the test-only `overlap` in `edgesClearOf`, which broke non-test builds (caught by `wails generate module`); amended to use `boxesMeet`.
 
+- Review of T6 (range `e714ef9..e840ec6`): RDD assess medium, 759 lines, consent granted; reliability lens approved; acknowledged, authority burned. Advisory R3-spanish-snip-print-formats-coverage (SUGGESTION: no test pinned the longer Spanish snip hint on every Print format) went to T7 part A.
+
+- T7 in progress. Route: delegated writer/verifier (one test file plus scratch harnesses).
+  - Part A, commit `ce231f3` `test(sheet): pin the localised snip hint on every print format` (+125 in `cozyformats_test.go`): `TestCozySnipHintFitsEveryPrintFormat` covers every Print format, every cover size the format or crop takes, every non-default crop, covers in every cut mode, and both header cases of full page and checklist, on A4, Letter and A5, with the English and Spanish snip hints. That is 144 subtests. A sheet with a cut line draws exactly one hint on each of its two pages, in the given words and in muted ink, at the position of the centred snip box. The box sits inside the 8 mm bottom margin and the side margins, clear of every cell of a full page. A sheet without a cut line (full page, checklist, bleed and uncut covers) draws no hint. No overlap was found. There was no meaningful RED because the behaviour already existed. Mutation checks were run through a scratch `-overlay`: shifting the snip 1 mm off centre failed 218 assertions, and a 4× wider box failed "wider than the page less its margins" on A5.
+  - Closing checks (after part A):
+    - `go test -tags webkit2_41 ./...`: 4304 passed in 21 packages.
+    - `go vet -tags webkit2_41 ./...`: clean.
+    - `gofmt -l .`: empty.
+    - `go build -tags webkit2_41 ./...`: success.
+    - `npx tsc --noEmit`: no errors.
+    - `npx vitest run`: 25 files, 860 tests passed.
+    - `wails build -tags webkit2_41`: built `build/bin/bujo-helper`. The three `frontend/wailsjs` files came back as 0755 and were put back to 0644. `git status` is clean.
+  - Classic vs `main` (`d63b26c`): a scratch harness ran through `go test -overlay` in the HEAD tree and in a `git archive d63b26c` tree. Its labels come from each tree's own `withLabels`/`withPageLabels` with the en/es catalogs, so HEAD sets the app's `Snip`/`Trim`. It hashed every page content stream, credits pages included and ToUnicode maps left out:
+    - Print: 912 renders covering every Format × cut × crop × size (where used) × header and lettering (default, Pacifico, Patrick Hand, where used) × A4/Letter/A5 × Colour-in × en/es, with credits on.
+    - Make pages: 2520 renders covering every PageKind (9) × 1–10 option sets (layouts, quote styles and counts, recipe and plant sizes with and without photos or plates, blank) × A4/Letter/A5 × Colour-in × title on/off × lettering (default, Pacifico, Patrick Hand) × en/es.
+    - Result: 3432 renders and 5224 pages, with 2004 distinct hashes. The base and HEAD dumps are identical, with no differences.
+  - Visual samples:
+    - Contact sheet: `/tmp/claude-1001/-home-aritz-projects-bujo-helper/ba1c66ea-502a-4bec-9a88-ecfe105dd7e5/scratchpad/t7/cozy-overview.png`.
+    - PDFs and the 60 dpi PNGs: `/tmp/claude-1001/-home-aritz-projects-bujo-helper/ba1c66ea-502a-4bec-9a88-ecfe105dd7e5/scratchpad/t7/samples/`. They cover stubs, review cards, polaroids, bold quotes, recipes with and without a photo, plants, the month calendar, habits, moon, dot grid, conversions, the visited map, the Spanish calendar, the Colour-in calendar and Classic stubs.
+    - The covers and photos are generated striped or gradient PNGs.
+    - Checked at 60 dpi and in 150–200 dpi zooms: the Spanish trim hint, the stubs, and the colour and Colour-in calendar titles. Nothing overlaps.
+  - Whole-branch review and the user's GUI check are pending.
+
 ## Next step
-T7: full checks, `wails build`, visual Cozy samples (English and Spanish hints), compare Classic renders against `main`, review of the branch, record the results.
+Whole-branch review, then the user's GUI check, then a local `--no-ff` merge on the user's word.
