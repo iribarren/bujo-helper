@@ -654,7 +654,7 @@ func TestCozyRecipeDressAvoidsTheContent(t *testing.T) {
 				for p, s := range recipeSheetsOn(t, o, paper.Page) {
 					for i, c := range s.Cards {
 						name := fmt.Sprintf("%s %s page %d card %d", paper.ID, size, p, i)
-						d, divider := cozyRecipeDress(c, size, i)
+						d, backOf, divider := cozyRecipeDress(c, size, i)
 						avoid := recipeTextBoxes(c)
 						for _, orn := range d.Orns {
 							if orn.Doodle != nil {
@@ -666,6 +666,23 @@ func TestCozyRecipeDressAvoidsTheContent(t *testing.T) {
 							}
 						}
 						checkDress(t, name, c.Card, d, avoid)
+						// Each back belongs to one text and holds its centre.
+						owners := make([]int, len(d.Backs))
+						for k, b := range backOf {
+							if b < 0 {
+								continue
+							}
+							owners[b]++
+							tx := c.Texts[k].Box
+							if !inBox(pathPoint{tx.X + tx.W/2, tx.Y + tx.H/2}, d.Backs[b].Box) {
+								t.Errorf("%s: back %v does not hold %q %v", name, d.Backs[b].Box, c.Texts[k].Text, tx)
+							}
+						}
+						for b, n := range owners {
+							if n != 1 {
+								t.Errorf("%s: back %v belongs to %d texts", name, d.Backs[b].Box, n)
+							}
+						}
 						bullets := 0
 						for _, tx := range c.Texts {
 							if tx.Part == recipeBullet {
@@ -696,6 +713,116 @@ func TestCozyRecipeDressAvoidsTheContent(t *testing.T) {
 	}
 	if hearts == 0 || tapes == 0 {
 		t.Errorf("%d heart dividers and %d photo tapes, want some of each", hearts, tapes)
+	}
+}
+
+// colouredText matches, in order, a line of text with its colour (empty
+// when fpdf left it to the fill colour) or a fill colour set on its own.
+var colouredText = regexp.MustCompile(`(?:q ([0-9.]+ g|[0-9.]+ [0-9.]+ [0-9.]+ rg) )?BT ([0-9.-]+) ([0-9.-]+) Td (\((?:[^\\)]|\\.)*\)) Tj ET(?: Q)?|(?:^|\s)([0-9.]+ g|[0-9.]+ [0-9.]+ [0-9.]+ rg)\b`)
+
+// colouredTexts returns the lines of text of stream, in order, each with
+// the colour it is filled in, as fpdf writes it: its own, or the fill
+// colour last set when fpdf did not write one.
+func colouredTexts(stream string) []streamText {
+	var out []streamText
+	fill := ""
+	for _, m := range colouredText.FindAllStringSubmatch(stream, -1) {
+		if m[5] != "" {
+			fill = m[5]
+			continue
+		}
+		colour := m[1]
+		if colour == "" {
+			colour = fill
+		}
+		for _, t := range shownTexts("q 0 g BT " + m[2] + " " + m[3] + " Td " + m[4] + " Tj ET Q") {
+			t.Grey = colour
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// textColourOp is how fpdf writes c as a text colour.
+func textColourOp(c rgb) string {
+	if c.R == c.G && c.G == c.B {
+		return fmt.Sprintf("%.3f g", float64(c.R)/255)
+	}
+	return rgbOp(c, "rg")
+}
+
+// Each label on a Cozy recipe card's pill is drawn in its pill's dark ink:
+// the meta line in lavender's, the ingredients heading in sage's, the
+// method heading and every step number in rose's; the meta line of a blank
+// card, which has no pill, stays muted. Checked for every size on every
+// paper, over continuation cards.
+func TestCozyRecipeLabelsTakeTheirPillsInk(t *testing.T) {
+	labels := PageLabels{}.resolved()
+	recipes := []Recipe{shortRecipe("Soup"), longRecipe(), shortRecipe("Bread")}
+	numbers := 0
+	for _, paper := range Papers {
+		for _, size := range RecipeSizes {
+			for _, list := range [][]Recipe{recipes, nil} {
+				name := fmt.Sprintf("%s %s %d recipes", paper.ID, size, len(list))
+				o := RecipesOptions{Recipes: list, Size: size}
+				pdf := newPDF(paper.Page)
+				pdf.SetCompression(false)
+				pdf.style = StyleCozy
+				l := newLettering(DefaultLetteringFont, false)
+				if err := o.draw(pdf, paper.Page, "", l, labels); err != nil {
+					t.Fatal(err)
+				}
+				sheets := o.sheets(paper.Page, l, l.measure(pdf), pdfMeasure(pdf), labels)
+				var buf bytes.Buffer
+				if err := pdf.Output(&buf); err != nil {
+					t.Fatal(err)
+				}
+				streams := pageStreamList(buf.Bytes())
+				if len(streams) != len(sheets) {
+					t.Fatalf("%s: %d pages for %d sheets", name, len(streams), len(sheets))
+				}
+				for p, s := range sheets {
+					var want []streamText
+					for _, c := range s.Cards {
+						for _, tx := range c.Texts {
+							var colour rgb
+							switch {
+							case tx.Part == recipeMeta && c.Recipe > 0:
+								colour = toneLavender.colours().Ink
+							case tx.Part == recipeMeta:
+								colour = muted
+							case tx.Part == recipeHeading && tx.Text == labels.RecipeIngredients:
+								colour = toneSage.colours().Ink
+							case tx.Part == recipeHeading:
+								colour = toneRose.colours().Ink
+							case tx.Part == recipeNumber:
+								colour = toneRose.colours().Ink
+								numbers++
+							default:
+								continue
+							}
+							want = append(want, streamText{Grey: textColourOp(colour), Text: tx.Text})
+						}
+					}
+					// The labels are found in order among the page's texts.
+					j := 0
+					for _, got := range colouredTexts(streams[p]) {
+						if j < len(want) && got.Text == want[j].Text {
+							if got.Grey != want[j].Grey {
+								t.Errorf("%s page %d: %q drawn in %q, want its pill's ink %q", name, p+1, got.Text, got.Grey, want[j].Grey)
+							}
+							j++
+						}
+					}
+					if j != len(want) {
+						t.Errorf("%s page %d: found %d of %d labels", name, p+1, j, len(want))
+					}
+				}
+			}
+		}
+	}
+	if numbers == 0 {
+		t.Error("no step numbers checked")
 	}
 }
 

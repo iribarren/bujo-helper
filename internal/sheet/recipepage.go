@@ -734,12 +734,16 @@ const (
 // rose heart between two dotted lines at the foot of the card. The backs
 // keep to the room the layout leaves around their labels; an ornament
 // that would leave the card or meet a text, the photo (tape excepted), a
-// writing line, a back or an ornament before it is left out. The lines
-// returned are the heart's dotted lines, none without the heart.
-func cozyRecipeDress(c recipeCard, size string, i int) (cozyDress, []Line) {
+// writing line, a back or an ornament before it is left out. backOf
+// holds, for each text of the card, the index of its back in d.Backs, or
+// -1 when it has none, so the drawer pairs each label with its own back.
+// The lines returned are the heart's dotted lines, none without the heart.
+func cozyRecipeDress(c recipeCard, size string, i int) (cozyDress, []int, []Line) {
 	st := recipeStyles[size]
 	var d cozyDress
-	for _, t := range c.Texts {
+	backOf := make([]int, len(c.Texts))
+	for k, t := range c.Texts {
+		backOf[k] = len(d.Backs)
 		switch {
 		case t.Part == recipeMeta && c.Recipe > 0:
 			d.Backs = append(d.Backs, cozyBack{Box: cozyLabelBack(t.Box, recipePillPadX, recipePillPadY), Tone: toneLavender})
@@ -755,6 +759,9 @@ func cozyRecipeDress(c recipeCard, size string, i int) (cozyDress, []Line) {
 		case t.Part == recipeBullet:
 			s := min(t.Box.H*recipeCheckShare, t.Box.W+2*recipeCheckPad)
 			d.Checks = append(d.Checks, Box{X: t.Box.X + (t.Box.W-s)/2, Y: t.Box.Y + (t.Box.H-s)/2, W: s, H: s})
+		}
+		if backOf[k] == len(d.Backs) {
+			backOf[k] = -1
 		}
 	}
 
@@ -807,7 +814,7 @@ func cozyRecipeDress(c recipeCard, size string, i int) (cozyDress, []Line) {
 		in := recipeHeartSize/2 + recipeDividerGap
 		lines = []Line{{X1: x - half, Y1: y, X2: x - in, Y2: y}, {X1: x + in, Y1: y, X2: x + half, Y2: y}}
 	}
-	return d, lines
+	return d, backOf, lines
 }
 
 // recipeTextBoxes are the boxes of the title, texts and writing lines of
@@ -846,7 +853,7 @@ func (o RecipesOptions) drawCozySheet(pdf *pdfDoc, s recipesSheet, l lettering) 
 				return err
 			}
 		}
-		d, divider := cozyRecipeDress(c, o.Size, i)
+		d, backOf, divider := cozyRecipeDress(c, o.Size, i)
 		d.draw(pdf, l.colourIn)
 		var rules []Line
 		for _, r := range c.Rules {
@@ -858,8 +865,7 @@ func (o RecipesOptions) drawCozySheet(pdf *pdfDoc, s recipesSheet, l lettering) 
 			l.setFont(pdf, c.TitleSize)
 			l.text(pdf, c.Title.Box.X, baseline(c.Title.Box.Y, c.TitleSize), c.TitleSize, c.Title.Text)
 		}
-		k := 0
-		for _, t := range c.Texts {
+		for k, t := range c.Texts {
 			if t.Part == recipeBullet {
 				continue
 			}
@@ -867,10 +873,8 @@ func (o RecipesOptions) drawCozySheet(pdf *pdfDoc, s recipesSheet, l lettering) 
 			if t.Part == recipeMeta {
 				colour = muted
 			}
-			// Backs are made in text order, one per text that has one.
-			if k < len(d.Backs) && boxInside(t.Box, d.Backs[k].Box) {
-				colour = d.Backs[k].Tone.colours().Ink
-				k++
+			if b := backOf[k]; b >= 0 {
+				colour = d.Backs[b].Tone.colours().Ink
 			}
 			if l.colourIn && colour != muted {
 				colour = ink
