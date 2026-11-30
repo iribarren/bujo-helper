@@ -3,14 +3,14 @@ import {resolve} from 'node:path';
 
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
-import {ChooseFolder, ExportPage, FirstRun, GetSettings, ListCovers, OpenFolder, Start} from '../wailsjs/go/main/App';
+import {Cancel, ChooseFolder, ExportPage, FirstRun, GetSettings, ListCovers, OpenFolder, Start} from '../wailsjs/go/main/App';
 import {main} from '../wailsjs/go/models';
 import {BrowserOpenURL, EventsOn} from '../wailsjs/runtime/runtime';
 import {has} from './i18n';
 import {en} from './i18n/en';
 import {es} from './i18n/es';
 import {useLanguage} from './language';
-import {clearToasts} from './toast';
+import {clearToasts, showToast} from './toast';
 
 // main.ts wires the whole page when imported, so these tests load the real
 // markup, stub the Go bindings and the Wails runtime, and drive the page
@@ -886,10 +886,9 @@ describe('download steps', () => {
         expect(label()).toBe('Descargar 3 portadas');
     });
 
-    it('say existing files are never overwritten, and keep Cancel as a quiet button', () => {
+    it('say existing files are never overwritten', () => {
         expect(el('panel-download').querySelector('.actions .download-note')?.textContent)
             .toBe('Existing files are never overwritten.');
-        expect(el('cancel').classList.contains('ghost')).toBe(true);
     });
 
     it('show the folder with an icon and a Change button, and the edition country', async () => {
@@ -1131,6 +1130,100 @@ describe('try an example', () => {
         await useLanguage('es');
         expect(link.textContent).toBe(es['sample.link']);
         expect(link.title).toBe(es['sample.linkTitle'].replace('{media}', 'libros'));
+    });
+});
+
+describe('stop', () => {
+    afterEach(async () => {
+        clearToasts();
+        await useLanguage('en');
+        el('tab-download').click();
+        if (!el('cancel').hidden) {
+            handler('job:done')({ok: 0, failed: 0, cancelled: 1});
+            await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+        }
+        clearToasts();
+    });
+
+    async function startRunning() {
+        el<HTMLInputElement>('output-dir').value = '/covers';
+        el<HTMLTextAreaElement>('items').value = 'Dune, Frank Herbert';
+        vi.mocked(Start).mockResolvedValueOnce([new main.ItemView({index: 0, title: 'Dune', creator: 'Frank Herbert'})]);
+        el('start').click();
+        await vi.waitFor(() => expect(el('cancel').hidden).toBe(false));
+        vi.mocked(Cancel).mockClear();
+    }
+
+    function escape(target: EventTarget = document.body) {
+        const key = new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true});
+        target.dispatchEvent(key);
+        return key;
+    }
+
+    it('starts the results footer as a quiet Stop button with its Esc shortcut', async () => {
+        const footer = el('results').closest('.haul')?.querySelector('.footer');
+        expect(footer?.firstElementChild).toBe(el('cancel'));
+        expect(el('cancel').classList.contains('ghost')).toBe(true);
+        expect(el('cancel').textContent).toBe('Stop');
+        expect(el('cancel').title).toBe('Stops after the current cover. Saved ones stay.');
+        expect(el('cancel').dataset.shortcut).toBe('Esc');
+        await useLanguage('es');
+        expect(el('cancel').textContent).toBe(es['download.stop']);
+        expect(el('cancel').title).toBe(es['download.stopTitle']);
+    });
+
+    it('stops a running download with Esc', async () => {
+        await startRunning();
+        const key = escape();
+        expect(Cancel).toHaveBeenCalledTimes(1);
+        expect(key.defaultPrevented).toBe(true);
+        expect(el<HTMLButtonElement>('cancel').disabled).toBe(true);
+    });
+
+    it('does nothing with Esc while no download runs', () => {
+        vi.mocked(Cancel).mockClear();
+        const key = escape();
+        expect(Cancel).not.toHaveBeenCalled();
+        expect(key.defaultPrevented).toBe(false);
+    });
+
+    it('does not stop with Esc on another tab', async () => {
+        await startRunning();
+        el('tab-print').click();
+        escape();
+        el('tab-pages').click();
+        escape();
+        expect(Cancel).not.toHaveBeenCalled();
+    });
+
+    it('does not stop with Esc while a dialog is open: Esc closes the dialog', async () => {
+        await startRunning();
+        el('settings-open').click();
+        const dialog = el<HTMLDialogElement>('settings-dialog');
+        await vi.waitFor(() => expect(dialog.open).toBe(true));
+        escape(dialog);
+        expect(Cancel).not.toHaveBeenCalled();
+        dialog.close();
+    });
+
+    it('does not stop with Esc while the lettering font picker is open', async () => {
+        await startRunning();
+        const picker = document.querySelector<HTMLElement>('.font-picker-button');
+        expect(picker).not.toBeNull();
+        picker?.setAttribute('aria-expanded', 'true');
+        escape();
+        picker?.setAttribute('aria-expanded', 'false');
+        expect(Cancel).not.toHaveBeenCalled();
+    });
+
+    it('does not stop with Esc from inside a toast, which it closes instead', async () => {
+        await startRunning();
+        const toast = showToast({message: 'Saved', timeoutMs: 0});
+        const close = toast.element.querySelector<HTMLButtonElement>('.toast-close')!;
+        close.focus();
+        escape(close);
+        expect(toast.element.isConnected).toBe(false);
+        expect(Cancel).not.toHaveBeenCalled();
     });
 });
 

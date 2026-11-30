@@ -2049,6 +2049,16 @@ textarea {
 
 .haul .footer .row {
     flex-wrap: wrap;
+    margin-left: auto;
+}
+
+/* Stop, then the summary, at the start of the footer. */
+.haul .footer {
+    justify-content: flex-start;
+}
+
+#cancel {
+    color: var(--accent-ink);
 }
 
 /* Print these covers leads to the next tab: an arrow after the label. */

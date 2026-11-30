@@ -109,7 +109,6 @@
             <button id="start" class="primary" type="button" data-icon="download"
                     data-i18n-title="download.startTitle" data-shortcut="Ctrl+Enter"><span id="start-label">Download covers</span></button>
             <span class="download-note muted" data-i18n="download.neverOverwrite">Existing files are never overwritten.</span>
-            <button id="cancel" class="ghost" type="button" hidden data-i18n="download.cancel">Cancel</button>
         </div>
     </section>
 
@@ -131,6 +130,9 @@
         <ul id="results" class="results" aria-live="polite"></ul>
 
         <footer class="footer">
+            <!-- Esc stops too (main.ts). -->
+            <button id="cancel" class="ghost" type="button" hidden data-i18n="download.stop"
+                    data-i18n-title="download.stopTitle" data-shortcut="Esc">Stop</button>
             <span id="summary" class="muted"></span>
             <div class="row">
                 <button id="open-folder" type="button" hidden data-icon="folder"><span data-i18n="download.openFolder">Open folder</span></button>

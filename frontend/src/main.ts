@@ -824,6 +824,18 @@ ui.printThese.addEventListener('click', () => {
     tabs.select('print', true);
 });
 
+// Esc stops a running download, like Stop, while the Download tab shows and
+// Esc has nothing else to close: an open dialog (Settings), the lettering
+// font picker, or the toast that has focus (it closes the toast instead).
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !running || ui.cancel.disabled) return;
+    if ((appRoot.dataset.tab ?? 'download') !== 'download') return;
+    if (document.querySelector('dialog[open], .font-picker-button[aria-expanded="true"]')) return;
+    if (document.activeElement?.closest('.toast-stack')) return;
+    e.preventDefault();
+    cancelDownload();
+});
+
 // Ctrl+Enter starts a download; it does nothing outside the Download tab or
 // while the Settings dialog is shown. This capture listener runs before the
 // document listener above.
