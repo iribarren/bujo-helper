@@ -14,7 +14,8 @@ import bggLogoLight from './assets/powered-by-bgg-rgb.svg';
 import bggLogoDark from './assets/powered-by-bgg-reversed-rgb.svg';
 
 // The Settings dialog, in three tabs saved together: General (the UI
-// language, the colour theme: System, Light or Dark, and the sections and
+// language, the colour theme: System, Light or Dark, the printable style of
+// Print covers and Make pages: Classic or Cozy, and the sections and
 // list items the app shows, see viewConfig.ts), API keys (the TMDB API key
 // and the TMDB attribution notice, the IGDB (Twitch) Client ID and Client
 // Secret, the Biodiversity Heritage Library (BHL) API key and the
@@ -44,6 +45,9 @@ export interface SettingsDialog {
     // view is the saved view: the sections and list items shown (undefined
     // in older settings files, which show everything).
     view(): View;
+    // printStyle is the saved printable style: "" for Classic, "cozy" for
+    // Cozy. Go prints with it; previews refresh when it changes.
+    printStyle(): string;
 }
 
 export interface SettingsOptions {
@@ -196,6 +200,7 @@ export function initSettings(opts: SettingsOptions): SettingsDialog {
         tabs: byId<HTMLDivElement>('settings-tabs'),
         language: byId<HTMLSelectElement>('language'),
         theme: byId<HTMLDivElement>('theme'),
+        printStyle: byId<HTMLDivElement>('print-style'),
         view: byId<HTMLDivElement>('view-config'),
         key: byId<HTMLInputElement>('tmdb-key'),
         toggle: byId<HTMLButtonElement>('tmdb-key-toggle'),
@@ -239,6 +244,17 @@ export function initSettings(opts: SettingsOptions): SettingsDialog {
         ]);
     }
 
+    const printStyle = initRadioGroup(ui.printStyle, () => setStatus(''));
+
+    // labelPrintStyles names the printable style radios in the current
+    // language, keeping the checked one. "" is Classic, the default.
+    function labelPrintStyles() {
+        printStyle.replaceOptions([
+            {value: '', label: t('settings.printStyleClassic')},
+            {value: 'cozy', label: t('settings.printStyleCozy')},
+        ]);
+    }
+
     const view = initViewConfig(ui.view, () => setStatus(''));
 
     const about = initAbout();
@@ -252,6 +268,7 @@ export function initSettings(opts: SettingsOptions): SettingsDialog {
         bggToken: '',
         language: '',
         theme: '',
+        printStyle: '',
     });
 
     function setStatus(text: string, kind: '' | 'ok' | 'error' = '') {
@@ -281,6 +298,7 @@ export function initSettings(opts: SettingsOptions): SettingsDialog {
     function fill() {
         ui.language.value = current.language || '';
         theme.value = current.theme || '';
+        printStyle.value = current.printStyle || '';
         // Older settings files have no view: everything is shown.
         view.fill(current.view);
         ui.key.value = current.tmdbApiKey || '';
@@ -344,6 +362,9 @@ export function initSettings(opts: SettingsOptions): SettingsDialog {
                 bggToken: ui.bggToken.value,
                 language: ui.language.value,
                 theme: savedTheme,
+                // Go keeps only what is sent: leaving it out would print
+                // Classic again.
+                printStyle: printStyle.value,
                 view: savedView,
             }));
         } catch (err) {
@@ -394,11 +415,13 @@ export function initSettings(opts: SettingsOptions): SettingsDialog {
 
     labelToggles();
     labelThemes();
+    labelPrintStyles();
     // The status line is cleared on a language change: it may name the
     // previous language's message.
     onLangChange(() => {
         labelToggles();
         labelThemes();
+        labelPrintStyles();
         setStatus('');
     });
 
@@ -415,5 +438,6 @@ export function initSettings(opts: SettingsOptions): SettingsDialog {
         hasBHLKey: () => (current.bhlApiKey || '').trim() !== '',
         hasBGGToken: () => (current.bggToken || '').trim() !== '',
         view: () => current.view,
+        printStyle: () => current.printStyle || '',
     };
 }

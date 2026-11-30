@@ -44,6 +44,9 @@ export interface PrintDeps {
     // Shows the Download tab (the empty gallery's Go to Download); the
     // button is hidden when unset.
     goToDownload?: () => void;
+    // The saved printable style ("" for Classic, "cozy"); Go prints with
+    // the saved one, so it only keys the preview. Classic when unset.
+    printStyle?: () => string;
 }
 
 export interface PrintSheet {
@@ -59,6 +62,9 @@ export interface PrintSheet {
     // remembered ones, else the shown default. Nothing is saved; the same
     // view again changes nothing. Cards for keeps every media type.
     applyView: (view: View) => void;
+    // Renders the preview again, while it is shown, if the printable style
+    // changed since it was drawn (call it when the settings are saved).
+    refreshPreview: () => void;
 }
 
 interface Card {
@@ -605,8 +611,9 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         // The page keeps the paper's shape while the PDF renders.
         ui.sheet.style.setProperty('--page-ratio', String(layout.paper.width / layout.paper.height));
         const opts = printOptions(layout);
-        // Go prints stub, card and credits labels in the UI language.
-        const key = JSON.stringify([paths, opts, listing, getLang()]);
+        // Go prints stub, card and credits labels in the UI language, in
+        // the saved printable style.
+        const key = JSON.stringify([paths, opts, listing, getLang(), deps.printStyle?.() ?? '']);
         preview.schedule({key, render: () => PreviewPDF(paths, opts)});
     }
 
@@ -1077,5 +1084,7 @@ export function initPrint(deps: PrintDeps): PrintSheet {
             chosenDir = dir;
         },
         applyView,
+        // The key holds the style: the same one again draws nothing new.
+        refreshPreview: updatePreview,
     };
 }

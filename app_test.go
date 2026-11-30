@@ -3008,6 +3008,38 @@ func TestSaveSettingsSavesTheThemeAndView(t *testing.T) {
 	}
 }
 
+// The Settings dialog sends the printable style with every save: Go saves
+// what it is sent, keeps only a known style, and a save without one is
+// Classic again.
+func TestSaveSettingsRoundTripsThePrintStyle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings(path)
+	for _, c := range []struct{ sent, want string }{
+		{"cozy", "cozy"},
+		{"", ""},
+		{"fancy", ""},
+		{"cozy", "cozy"},
+	} {
+		if err := a.SaveSettings(settings.Settings{PrintStyle: c.sent, Theme: "dark"}); err != nil {
+			t.Fatalf("SaveSettings(%q): %v", c.sent, err)
+		}
+		if got := a.GetSettings(); got.PrintStyle != c.want || got.Theme != "dark" {
+			t.Errorf("after saving %q: GetSettings = %+v, want style %q", c.sent, got, c.want)
+		}
+		if got, err := settings.Load(path); err != nil || got.PrintStyle != c.want {
+			t.Errorf("after saving %q: file holds %+v (err %v), want style %q", c.sent, got, err, c.want)
+		}
+	}
+	// Remembering tab options keeps the style.
+	if err := a.SavePrintPrefs(settings.PrintPrefs{Paper: "a4"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.GetSettings(); got.PrintStyle != "cozy" {
+		t.Errorf("after SavePrintPrefs style = %q, want cozy", got.PrintStyle)
+	}
+}
+
 func TestPDFStyleFollowsThePrintStyleSetting(t *testing.T) {
 	a := newApp(media.NewRegistry(), http.DefaultClient)
 	a.loadSettings(filepath.Join(t.TempDir(), "settings.json"))

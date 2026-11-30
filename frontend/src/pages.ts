@@ -33,6 +33,9 @@ export interface PagesDeps {
     savedPrefs?: settings.PagesPrefs;
     // The list items shown at first (see applyView); every one when unset.
     view?: View;
+    // The saved printable style ("" for Classic, "cozy"); Go prints with
+    // the saved one, so it only keys the preview. Classic when unset.
+    printStyle?: () => string;
 }
 
 export interface PagesTab {
@@ -41,6 +44,9 @@ export interface PagesTab {
     // ones, else the shown default. Nothing is saved; the same view again
     // changes nothing. Each kind keeps its form options while hidden.
     applyView: (view: View) => void;
+    // Renders the preview again if the printable style changed since it was
+    // drawn (call it when the settings are saved).
+    refreshPreview: () => void;
 }
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -206,7 +212,9 @@ export function initPages(deps: PagesDeps): PagesTab {
             colourIn,
         });
         const options = form ? JSON.stringify(form.options()) : kind.defaults || '';
-        return {kind, paper, settings: page, options, key: JSON.stringify([kind.id, page, options])};
+        // Go prints in the saved printable style: it keys the preview too.
+        const key = JSON.stringify([kind.id, page, options, deps.printStyle?.() ?? '']);
+        return {kind, paper, settings: page, options, key};
     }
 
     // update shows the chosen kind's form and the shared fields it uses,
@@ -393,5 +401,6 @@ export function initPages(deps: PagesDeps): PagesTab {
     update();
     load();
 
-    return {applyView};
+    // The key holds the style: the same one again draws nothing new.
+    return {applyView, refreshPreview: update};
 }

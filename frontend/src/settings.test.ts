@@ -336,6 +336,101 @@ describe('Theme', () => {
     });
 });
 
+describe('Printable style', () => {
+    const saved = {tmdbApiKey: '', igdbClientId: '', igdbClientSecret: '', bhlApiKey: '', bggToken: '', language: ''};
+
+    // styleRadio is the Printable style radio for value ("" is Classic).
+    function styleRadio(value: string): HTMLButtonElement {
+        const node = el('print-style').querySelector<HTMLButtonElement>(`[role="radio"][data-value="${value}"]`);
+        if (!node) throw new Error(`missing printable style radio "${value}"`);
+        return node;
+    }
+
+    function checkedStyle(): string | undefined {
+        return el('print-style').querySelector<HTMLButtonElement>('[aria-checked="true"]')?.dataset.value;
+    }
+
+    afterEach(() => {
+        el('settings-close').click();
+        vi.mocked(SaveSettings).mockClear();
+        delete document.documentElement.dataset.theme;
+    });
+
+    it('comes right after the theme, with Classic and Cozy and a hint', () => {
+        const field = el('print-style').closest('.field');
+        expect(field?.previousElementSibling).toBe(el('theme').closest('.field'));
+        expect(el('print-style').getAttribute('role')).toBe('radiogroup');
+        expect(el('print-style').classList.contains('segmented')).toBe(true);
+        const radios = Array.from(el('print-style').querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+        expect(radios.map((r) => [r.dataset.value, r.textContent])).toEqual([
+            ['', 'Classic'],
+            ['cozy', 'Cozy'],
+        ]);
+        expect(document.getElementById(el('print-style').getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Printable style');
+        expect(field?.querySelector('.hint')?.textContent).toBe('Cozy adds washi tape, doodles and dashed cut lines to everything you print.');
+    });
+
+    it('shows the saved style, and Classic when none is saved', async () => {
+        vi.mocked(GetSettings).mockResolvedValueOnce({...saved, printStyle: 'cozy'} as never);
+        dialog.open();
+        await vi.waitFor(() => expect(checkedStyle()).toBe('cozy'));
+        expect(dialog.printStyle()).toBe('cozy');
+        el('settings-close').click();
+
+        vi.mocked(GetSettings).mockResolvedValueOnce(saved as never);
+        dialog.open();
+        await vi.waitFor(() => expect(checkedStyle()).toBe(''));
+        expect(dialog.printStyle()).toBe('');
+    });
+
+    it('saves the picked style with the other settings', async () => {
+        vi.mocked(GetSettings).mockResolvedValueOnce(saved as never);
+        dialog.open();
+        await vi.waitFor(() => expect(checkedStyle()).toBe(''));
+        styleRadio('cozy').click();
+        el('settings-save').click();
+        await vi.waitFor(() => expect(SaveSettings).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(SaveSettings).mock.calls[0][0]).toMatchObject({printStyle: 'cozy', theme: '', language: ''});
+        await vi.waitFor(() => expect(el('settings-status').textContent).toBe('Saved'));
+
+        styleRadio('').click();
+        el('settings-save').click();
+        await vi.waitFor(() => expect(SaveSettings).toHaveBeenCalledTimes(2));
+        expect(vi.mocked(SaveSettings).mock.calls[1][0]).toMatchObject({printStyle: ''});
+    });
+
+    it('keeps a saved Cozy when another setting is saved', async () => {
+        // Go saves what the dialog sends: a style left out would go back to
+        // Classic.
+        vi.mocked(GetSettings).mockResolvedValue({...saved, printStyle: 'cozy'} as never);
+        try {
+            dialog.open();
+            await vi.waitFor(() => expect(checkedStyle()).toBe('cozy'));
+            el<HTMLInputElement>('bgg-token').value = 'token';
+            el('settings-save').click();
+            await vi.waitFor(() => expect(SaveSettings).toHaveBeenCalledTimes(1));
+            expect(vi.mocked(SaveSettings).mock.calls[0][0]).toMatchObject({printStyle: 'cozy', bggToken: 'token'});
+        } finally {
+            vi.mocked(GetSettings).mockResolvedValue(saved as never);
+            el<HTMLInputElement>('bgg-token').value = '';
+        }
+    });
+
+    it('names the style and its options in Spanish, keeping the choice', async () => {
+        vi.mocked(GetSettings).mockResolvedValueOnce({...saved, printStyle: 'cozy'} as never);
+        dialog.open();
+        await vi.waitFor(() => expect(checkedStyle()).toBe('cozy'));
+        setLang('es');
+        applyDom(document);
+        expect(document.getElementById('print-style-label')?.textContent).toBe('Estilo de impresión');
+        const labels = Array.from(el('print-style').querySelectorAll('[role="radio"]')).map((r) => r.textContent);
+        expect(labels).toEqual(['Clásico', 'Acogedor']);
+        expect(el('print-style').closest('.field')?.querySelector('.hint')?.textContent).toBe(
+            'Acogedor añade cinta washi, garabatos y líneas de corte discontinuas a todo lo que imprimes.');
+        expect(checkedStyle()).toBe('cozy');
+    });
+});
+
 describe('Sections shown', () => {
     const saved = {tmdbApiKey: '', igdbClientId: '', igdbClientSecret: '', bhlApiKey: '', bggToken: '', language: ''};
 
@@ -364,9 +459,9 @@ describe('Sections shown', () => {
         delete document.documentElement.dataset.theme;
     });
 
-    it('comes after the theme, last in General, under its heading', () => {
+    it('comes after the printable style, last in General, under its heading', () => {
         const part = el('settings-sections');
-        expect(part.previousElementSibling).toBe(el('theme').closest('.field'));
+        expect(part.previousElementSibling).toBe(el('print-style').closest('.field'));
         expect(part.nextElementSibling).toBeNull();
         expect(part.parentElement?.getAttribute('aria-labelledby')).toBe('settings-tab-general');
         expect(document.getElementById(part.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Sections shown');
