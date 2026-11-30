@@ -2,8 +2,9 @@ import {GetSettings, SaveSettings} from '../wailsjs/go/main/App';
 import {main, settings} from '../wailsjs/go/models';
 import {BrowserOpenURL} from '../wailsjs/runtime/runtime';
 import {onLangChange, t} from './i18n';
+import {icon} from './icons';
 import {useLanguage} from './language';
-import {letteringFonts} from './lettering';
+import {fontFamily, letteringFonts} from './lettering';
 import {initRadioGroup} from './radioGroup';
 import {initTabs} from './tabs';
 import {applyTheme} from './theme';
@@ -107,6 +108,8 @@ function initAbout(): About {
         const summary = document.createElement('summary');
         const name = document.createElement('span');
         name.className = 'about-font-name';
+        // Written in its own font: letteringFonts declared its @font-face.
+        name.style.fontFamily = fontFamily(font.id);
         // The default font is named by its family, not "Default".
         if (font.default) name.dataset.i18n = 'about.goFonts';
         const licence = document.createElement('span');
@@ -218,13 +221,21 @@ export function initSettings(opts: SettingsOptions): SettingsDialog {
 
     const theme = initRadioGroup(ui.theme, () => setStatus(''));
 
+    // themeSwatch is the little paper sample before a theme's name: paper,
+    // night journal, or half of each for System (style.css colours it).
+    function themeSwatch(kind: 'system' | 'light' | 'dark'): HTMLSpanElement {
+        const swatch = document.createElement('span');
+        swatch.className = `theme-swatch theme-swatch-${kind}`;
+        return swatch;
+    }
+
     // labelThemes names the theme radios in the current language, keeping
     // the checked one.
     function labelThemes() {
         theme.replaceOptions([
-            {value: '', label: t('settings.themeSystem')},
-            {value: 'light', label: t('settings.themeLight')},
-            {value: 'dark', label: t('settings.themeDark')},
+            {value: '', label: t('settings.themeSystem'), icon: themeSwatch('system')},
+            {value: 'light', label: t('settings.themeLight'), icon: themeSwatch('light')},
+            {value: 'dark', label: t('settings.themeDark'), icon: themeSwatch('dark')},
         ]);
     }
 
@@ -248,10 +259,14 @@ export function initSettings(opts: SettingsOptions): SettingsDialog {
         ui.status.className = `settings-status ${kind}`.trim();
     }
 
-    // showSecret shows or masks a secret input and names its toggle.
+    // showSecret shows or masks a secret input. Its toggle is an eye button
+    // named "Show key" (the markup), pressed while the key shows; its
+    // tooltip says what a click does.
     function showSecret(input: HTMLInputElement, toggle: HTMLButtonElement, on: boolean) {
         input.type = on ? 'text' : 'password';
-        toggle.textContent = on ? t('settings.hide') : t('settings.show');
+        toggle.setAttribute('aria-pressed', String(on));
+        toggle.title = t(on ? 'settings.hideKey' : 'settings.showKey');
+        toggle.replaceChildren(icon(on ? 'eye-off' : 'eye'));
     }
 
     // labelToggles names the secret toggles for how their inputs are shown.

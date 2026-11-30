@@ -15,6 +15,10 @@ describe('icons', () => {
         for (const name of wanted) expect(ICON_NAMES, name).toContain(name);
     });
 
+    it('include the Settings icons: the key tab and the eye of the key toggles', () => {
+        for (const name of ['key', 'eye', 'eye-off']) expect(isIconName(name), name).toBe(true);
+    });
+
     it('include an icon for every page kind, keyed by its Go ID', () => {
         const kinds = ['dotgrid', 'moon', 'calendar', 'habits', 'quotes', 'map', 'recipes', 'conversions', 'plants'];
         for (const name of kinds) expect(isIconName(name), name).toBe(true);

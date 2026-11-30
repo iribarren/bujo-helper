@@ -266,6 +266,18 @@
     --page: #ffffff;
     --page-shadow: rgba(120, 90, 60, 0.22);
     --shadow-card: 0 10px 30px rgba(120, 90, 60, 0.08);
+    /* A dialog: a lifted paper card on warm translucent ink; the tour dims
+       the page around its spotlight with the same ink, a little deeper. */
+    --shadow-dialog: 0 24px 60px rgba(61, 52, 69, 0.28), 0 4px 0 var(--border);
+    --backdrop: rgba(61, 52, 69, 0.42);
+    --tour-dim: rgba(61, 52, 69, 0.55);
+    /* The box of a view checkbox (Settings): paper by day, the track at
+       night. */
+    --check-box: var(--surface);
+    /* The Theme swatches: the paper and the night journal, the same in both
+       themes. */
+    --swatch-paper: #fbf5ec;
+    --swatch-night: #24202b;
     --radius: 14px;
     --radius-card: 22px;
     --font: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans",
@@ -351,6 +363,10 @@
     --page: #ece5da;
     --page-shadow: rgba(0, 0, 0, 0.5);
     --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.25);
+    --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.5), 0 4px 0 var(--border);
+    --backdrop: rgba(14, 11, 18, 0.62);
+    --tour-dim: rgba(14, 11, 18, 0.7);
+    --check-box: var(--paper-tint);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -421,6 +437,10 @@
         --page: #ece5da;
         --page-shadow: rgba(0, 0, 0, 0.5);
         --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.25);
+        --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.5), 0 4px 0 var(--border);
+        --backdrop: rgba(14, 11, 18, 0.62);
+        --tour-dim: rgba(14, 11, 18, 0.7);
+        --check-box: var(--paper-tint);
     }
 }
 
@@ -1125,16 +1145,25 @@ input[readonly] {
 
 /* --- settings dialog --- */
 
+/* A paper card on the dotted page, washi tape across its top edge; the
+   tabs are notebook index tabs joined to the card of their panel. */
 .settings-dialog {
-    width: min(460px, calc(100vw - 32px));
+    width: min(580px, calc(100vw - 32px));
+    max-width: none;
     /* One height for every tab, so switching tabs keeps the dialog still; a
        tab taller than that scrolls inside its panel. */
-    height: min(600px, calc(100vh - 32px));
-    padding: 16px 18px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+    height: min(660px, calc(100vh - 32px));
+    max-height: none;
+    padding: 22px 22px 18px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-card);
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px);
+    background-size: 22px 22px;
     color: var(--text);
+    box-shadow: var(--shadow-dialog);
+    /* The washi strip sticks out above the top edge. */
+    overflow: visible;
 }
 
 /* Shown, the title, the tabs and the actions stay put and the panel
@@ -1145,77 +1174,245 @@ input[readonly] {
 }
 
 .settings-dialog::backdrop {
-    background: rgba(0, 0, 0, 0.4);
+    background: var(--backdrop);
+}
+
+.dialog-washi {
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    margin-left: -48px;
+}
+
+.dialog-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+}
+
+/* The sliders, in a small rose tile. */
+.dialog-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: var(--accent-soft);
+    color: var(--accent-soft-text);
+}
+
+.dialog-icon .icon {
+    width: 20px;
+    height: 20px;
 }
 
 .settings-dialog h2 {
-    margin: 0 0 12px;
-    font-size: 16px;
-    font-weight: 600;
-}
-
-.settings-dialog .hint,
-.settings-dialog .notice {
     margin: 0;
-    font-size: 12px;
-    color: var(--muted);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.2;
 }
 
-.settings-dialog .notice {
-    margin-top: 12px;
-}
-
-/* The dialog's tabs: the window's tabs, more compact. */
+/* The dialog's tabs: the window's notebook tabs, a little smaller, General
+   rose, API keys butter and About sage. */
 .settings-tabs {
     flex: none;
+    padding-left: 14px;
 }
 
-.settings-tabs .tab {
-    height: 30px;
-    font-size: 13px;
+.settings-tabs.notebook-tabs .tab {
+    min-height: 42px;
+    padding: 10px 16px 12px;
+    font-size: 15px;
 }
 
-/* A tab's panel scrolls on its own; the inset keeps focus rings visible at
-   its edges. */
+.notebook-tabs .tab[data-tab="keys"] {
+    --tab-tint: var(--butter-soft);
+    --tab-line: var(--butter);
+    --tab-ink: var(--butter-ink);
+}
+
+.notebook-tabs .tab[data-tab="about"] {
+    --tab-tint: var(--sage-soft);
+    --tab-line: var(--sage);
+    --tab-ink: var(--sage-ink);
+}
+
+/* A tab's panel: a card that scrolls on its own. */
 .settings-panel {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    margin: 0 -4px;
-    padding: 12px 4px 4px;
+    padding: 20px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    font-size: 14px;
 }
 
-/* A group of fields for another source, below the previous one. */
-.settings-dialog .settings-section {
+.settings-dialog .field {
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.settings-dialog .field + .field,
+.settings-dialog .field + .settings-section {
     margin-top: 16px;
 }
 
-.settings-dialog .field + .field {
-    margin-top: 10px;
+/* A group of fields for another source, below a dashed rule. */
+.settings-panel .settings-section {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1.5px dashed var(--border);
+}
+
+.settings-dialog select,
+.settings-dialog input[type="text"],
+.settings-dialog input[type="password"] {
+    width: 100%;
+    font-weight: 600;
+}
+
+/* A key and its eye button. */
+.settings-dialog .field .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.settings-dialog .field .row input {
+    flex: 1 1 auto;
+}
+
+.settings-dialog .secret-toggle {
+    color: var(--muted);
+}
+
+.settings-dialog .secret-toggle[aria-pressed="true"] {
+    border-color: var(--accent-line);
+    background: var(--accent-tint);
+    color: var(--accent-ink);
+}
+
+.settings-dialog .hint {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.settings-dialog code,
+.settings-dialog em {
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 700;
+    color: var(--ink-soft);
 }
 
 .settings-dialog code {
-    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: var(--paper-tint);
+    font-family: var(--mono);
 }
 
 .settings-dialog a {
     color: var(--accent-ink);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 2px;
 }
 
-/* Sections shown: one block per section, its lists indented under it, the
-   items of a list in columns. */
-.settings-sections h3 {
-    margin: 0 0 4px;
+.settings-dialog a:hover {
+    text-decoration-style: wavy;
+}
+
+/* The TMDB attribution: a soft butter note. */
+.settings-dialog .notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    background: var(--butter-soft);
+    color: var(--butter-text);
     font-size: 13px;
+    font-weight: 600;
+}
+
+.settings-dialog .notice .icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: var(--butter-ink);
+}
+
+/* Theme: each option with a little paper sample. */
+.theme-swatch {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+
+.theme-swatch-light {
+    background: var(--swatch-paper);
+}
+
+.theme-swatch-dark {
+    background: var(--swatch-night);
+}
+
+.theme-swatch-system {
+    background: linear-gradient(135deg, var(--swatch-paper) 0 50%, var(--swatch-night) 50% 100%);
+}
+
+#theme .radio-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-weight: 700;
+}
+
+/* The footer: the status line, then Close and Save. */
+.settings-dialog .dialog-actions {
+    flex: none;
+    margin-top: 16px;
+    padding-top: 0;
+    border-top: 0;
+}
+
+/* Sections shown: one card per section, its lists below its title, the
+   items of a list in columns. */
+.settings-sections {
+    margin-top: 22px;
+}
+
+.settings-sections h3 {
+    margin: 0 0 2px;
+    font-size: 18px;
     font-weight: 600;
 }
 
 .view-config {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    margin-top: 8px;
-    font-size: 13px;
+    gap: 12px;
+    margin-top: 12px;
+    font-size: 14px;
     color: var(--text);
 }
 
@@ -1227,42 +1424,113 @@ input[readonly] {
     border: 0;
 }
 
+/* A section: a soft paper card. Its legend floats, so it stays inside the
+   card instead of sitting on its border. */
+.view-section {
+    padding: 12px 14px 14px;
+    border: 1.5px solid var(--border-soft);
+    border-radius: 16px;
+    background: var(--surface-soft);
+}
+
 .view-section > legend,
 .view-list > legend {
+    float: left;
+    width: 100%;
     padding: 0;
 }
 
 .view-section > legend {
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font: 600 16px/1.3 var(--font-display);
+}
+
+.view-list > legend {
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--ink-soft);
 }
 
 .view-lists {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin: 4px 0 0 24px;
+    gap: 10px;
+    clear: both;
+    margin: 10px 0 0 30px;
 }
 
 .view-items {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 2px 12px;
-    margin: 2px 0 0 24px;
+    clear: both;
+    margin: 4px 0 0;
 }
 
 .view-check {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    min-height: 32px;
     cursor: pointer;
 }
 
-.view-check input {
+.view-check > .icon {
     flex: none;
-    width: 16px;
-    height: 16px;
+    color: var(--muted);
+}
+
+.view-section-title > .icon {
+    color: var(--accent-ink);
+}
+
+/* A hand-drawn-looking box: uneven corners, a rose tick (a turned L) when
+   ticked, a rose dash for a partly ticked list. */
+.view-check input {
+    position: relative;
+    flex: none;
+    width: 20px;
+    height: 20px;
     margin: 0;
-    accent-color: var(--accent);
+    padding: 0;
+    border: 1.5px solid var(--info-border);
+    border-radius: 7px 5px 6px 5px;
+    background: var(--check-box);
+    appearance: none;
+    cursor: pointer;
+}
+
+.view-check input:checked,
+.view-check input:indeterminate {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.view-check input:checked::after {
+    content: "";
+    position: absolute;
+    left: 5.5px;
+    top: 1.5px;
+    width: 5px;
+    height: 10px;
+    border: solid var(--accent-ink);
+    border-width: 0 2.5px 2.5px 0;
+    border-radius: 1px;
+    transform: rotate(40deg);
+}
+
+.view-check input:indeterminate::after {
+    content: "";
+    position: absolute;
+    left: 3.5px;
+    top: 7.5px;
+    width: 10px;
+    height: 2.5px;
+    border-radius: 2px;
+    background: var(--accent-ink);
 }
 
 .view-check input:disabled {
@@ -1272,8 +1540,7 @@ input[readonly] {
 /* "Always shown" next to Print, "Could not load" in a list. */
 .view-note {
     margin: 0;
-    font-size: 12px;
-    font-weight: 400;
+    font: 400 13px var(--font);
     color: var(--muted);
 }
 
@@ -1282,25 +1549,93 @@ input[readonly] {
     color: var(--muted);
 }
 
-/* About: the bundled fonts, each licence opening in place. */
-.about-fonts {
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: 13px;
+.view-section.off {
+    border-style: dashed;
+    background: transparent;
 }
 
-.about-fonts li + li {
-    margin-top: 4px;
+/* About: the bundled fonts as cards, each name in its own font and its
+   licence opening in place. */
+.about-fonts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0 14px;
+    padding: 0;
+    list-style: none;
+}
+
+.about-fonts details {
+    border: 1.5px solid var(--border-soft);
+    border-radius: 14px;
+    background: var(--surface-soft);
+}
+
+.about-fonts details[open] {
+    border-color: var(--border);
 }
 
 .about-fonts summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 6px 14px;
+    border-radius: 13px;
     cursor: pointer;
+    list-style: none;
 }
 
+.about-fonts summary::-webkit-details-marker {
+    display: none;
+}
+
+/* A chevron that turns down when open. */
+.about-fonts summary::after {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-left: 4px;
+    border: solid var(--muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+    transition: transform 0.12s ease;
+}
+
+.about-fonts details[open] > summary::after {
+    transform: rotate(45deg);
+}
+
+.about-fonts summary:hover {
+    background: var(--paper-tint);
+}
+
+.about-font-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 19px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+/* The licence's name: a little sticker. */
 .about-font-licence {
-    color: var(--muted);
+    flex: none;
+    max-width: 50%;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--lavender-soft);
+    color: var(--lavender-text);
     font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.about-fonts .settings-status {
+    margin: 0 14px 10px;
 }
 
 .about-fonts .settings-status:empty,
@@ -1309,13 +1644,12 @@ input[readonly] {
 }
 
 .licence-text {
-    max-height: 180px;
-    margin: 6px 0 0;
-    padding: 8px;
+    max-height: 200px;
+    margin: 0 10px 10px;
+    padding: 10px 12px;
     overflow: auto;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg);
+    border-radius: 10px;
+    background: var(--well);
     color: var(--text);
     font-family: var(--mono);
     font-size: 11px;
@@ -1323,7 +1657,7 @@ input[readonly] {
     overflow-wrap: anywhere;
 }
 
-/* The notices after the font list: pdf.js and BoardGameGeek. */
+/* The notices after the font list: the UI fonts, pdf.js and BoardGameGeek. */
 .settings-about > .hint ~ .hint {
     margin-top: 8px;
 }
@@ -3447,6 +3781,10 @@ textarea {
         animation: none;
     }
 
+    .about-fonts summary::after {
+        transition: none;
+    }
+
     .progress-bar {
         transition: none;
     }
@@ -3491,6 +3829,18 @@ textarea {
 
     .panel {
         padding: 14px;
+    }
+
+    .settings-dialog {
+        padding: 18px 14px 14px;
+    }
+
+    .settings-panel {
+        padding: 14px;
+    }
+
+    .view-lists {
+        margin-left: 0;
     }
 
     .options {

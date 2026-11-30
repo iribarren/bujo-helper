@@ -268,6 +268,18 @@ describe('header', () => {
         expect(hasIcon(el('tab-print'))).toBe(true);
     });
 
+    it('draws the Settings title and tab icons, keeping them through a language change', async () => {
+        const head = el('settings-title').closest('.dialog-head') as HTMLElement;
+        expect(hasIcon(head.querySelector<HTMLElement>('.dialog-icon')!)).toBe(true);
+        for (const id of ['settings-tab-general', 'settings-tab-keys', 'settings-tab-about']) expect(hasIcon(el(id)), id).toBe(true);
+        await useLanguage('es');
+        expect(el('settings-tab-keys').textContent).toBe(es['settings.tabKeys']);
+        expect(hasIcon(el('settings-tab-keys'))).toBe(true);
+        expect(el('tmdb-key-toggle').getAttribute('aria-label')).toBe(es['settings.showKey']);
+        expect(el('settings-panel-keys').querySelector('.notice')?.textContent).toBe(es['settings.tmdbNotice']);
+        expect(hasIcon(el('settings-panel-keys').querySelector<HTMLElement>('.notice')!)).toBe(true);
+    });
+
     it('credits the interface fonts in About, in both languages', async () => {
         expect(el('settings-about').textContent).toContain(en['about.uiFonts']);
         expect(en['about.uiFonts']).toContain('SIL Open Font License');
