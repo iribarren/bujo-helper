@@ -2,6 +2,7 @@ package sheet
 
 import (
 	"math"
+	"slices"
 
 	"github.com/go-pdf/fpdf"
 )
@@ -719,3 +720,117 @@ func boxesMeet(a, b Box) bool {
 	return a.X < b.X+b.W-fitTolerance && b.X < a.X+a.W-fitTolerance &&
 		a.Y < b.Y+b.H-fitTolerance && b.Y < a.Y+a.H-fitTolerance
 }
+
+// cozyLeafFlipped draws cozyLeaf mirrored left to right, to pair with it.
+func cozyLeafFlipped(pdf *pdfDoc, cx, cy, size float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	c := tone.colours()
+	doodleInk(pdf, size, c.Fill, c.Stroke, colourIn)
+	p := newPen(pdf, cx, cy, size)
+	p.moveTo(19, 19)
+	p.cubicTo(19, 10.5, 13.5, 5, 5, 5)
+	p.cubicTo(5, 13.5, 10.5, 19, 19, 19)
+	p.closeAndPaint("FD")
+	p.moveTo(19, 19)
+	p.lineTo(10, 10)
+	pdf.DrawPath("D")
+}
+
+// cozyQuoteMark draws a round badge in tone's label colour with an opening
+// quote mark on it in tone's stroke colour: two balls with tails curling
+// up to the right.
+func cozyQuoteMark(pdf *pdfDoc, cx, cy, size float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	c := tone.colours()
+	doodleInk(pdf, size, c.Label, c.Label, colourIn)
+	p := newPen(pdf, cx, cy, size)
+	style := "F"
+	if colourIn {
+		style = "FD"
+	}
+	p.circle(12, 12, 11, style)
+	doodleInk(pdf, size, c.Stroke, c.Stroke, colourIn)
+	for _, x := range []float64{8.4, 15.6} {
+		p.circle(x, 14.4, 2.5, "FD")
+	}
+	pdf.SetLineWidth(1.6 * p.s)
+	for _, x := range []float64{8.4, 15.6} {
+		p.moveTo(x-2.3, 13.8)
+		p.quadTo(x-2.4, 8.4, x+1.9, 6.8)
+		pdf.DrawPath("D")
+	}
+}
+
+// cozyBack is a label background on a Cozy card: a pill, or a ribbon with
+// notched ends, in its tone, drawn before the label on it.
+type cozyBack struct {
+	Box    Box
+	Tone   cozyTone
+	Ribbon bool
+}
+
+// draw draws b, as an outline in colour-in.
+func (b cozyBack) draw(pdf *pdfDoc, colourIn bool) {
+	if b.Ribbon {
+		cozyRibbon(pdf, b.Box, min(b.Box.H/2, cozyCardNotch), b.Tone, colourIn)
+		return
+	}
+	cozyPill(pdf, b.Box, b.Tone, colourIn)
+}
+
+// cozyCardNotch is the depth of the notches of a ribbon behind a label on
+// a card.
+const cozyCardNotch = 1.5
+
+// cozyDress is what a Cozy quote, recipe or plant card adds to its
+// content: label backs drawn under their labels, checkboxes drawn in
+// place of bullets (rounded squares in sage, ink in colour-in), and
+// ornaments in its free space.
+type cozyDress struct {
+	Backs  []cozyBack
+	Checks []Box
+	Orns   []cozyOrn
+}
+
+// draw draws the backs and checkboxes of d; its ornaments are drawn last,
+// over the content, by drawOrns.
+func (d cozyDress) draw(pdf *pdfDoc, colourIn bool) {
+	for _, b := range d.Backs {
+		b.draw(pdf, colourIn)
+	}
+	line := sageDeep
+	if colourIn {
+		line = ink
+	}
+	for _, c := range d.Checks {
+		cozyCell(pdf, c, c.W/3, line, nil, false)
+	}
+}
+
+// cozyFree returns the ornaments of orns, in order, that lie inside within
+// and meet none of avoid nor an ornament kept before them.
+func cozyFree(orns []cozyOrn, within Box, avoid []Box) []cozyOrn {
+	var out []cozyOrn
+	taken := slices.Clone(avoid)
+	for _, o := range orns {
+		b := o.box()
+		if !boxInside(b, within) || slices.ContainsFunc(taken, func(a Box) bool { return boxesMeet(a, b) }) {
+			continue
+		}
+		out = append(out, o)
+		taken = append(taken, b)
+	}
+	return out
+}
+
+// cozyLabelBack is the box of a back behind a label whose line box is b:
+// padX wider each side and padY taller each way.
+func cozyLabelBack(b Box, padX, padY float64) Box {
+	return Box{X: b.X - padX, Y: b.Y - padY, W: b.W + 2*padX, H: b.H + 2*padY}
+}
+
+// cozyCardIn is how far ornaments inside a card keep from its cut line.
+const cozyCardIn = cozyFrameWidth
+
+// cozyCardRoom is the part of card that ornaments inside it may take.
+func cozyCardRoom(card Box) Box { return inset(card, cozyCardIn) }

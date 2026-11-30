@@ -438,14 +438,26 @@ type cozyPageLook struct {
 	Edge func(frame Box) []cozyOrn
 }
 
-// cozyLooks are the looks of the kinds Cozy restyles, by kind ID.
+// cozyLooks are the looks of the kinds Cozy restyles, by kind ID. Quote
+// cards have no page frame (see drawCozyCardsPage), nor do recipe and
+// plant cards except at page size.
 var cozyLooks = map[string]cozyPageLook{
 	CalendarKind:    {Title: calendarTitleDeco, Edge: calendarEdge},
 	HabitsKind:      {Title: habitsTitleDeco, Edge: habitsEdge},
 	MoonKind:        {Title: moonTitleDeco, Edge: moonEdge},
 	DotGridKind:     {Title: dotGridTitleDeco, Edge: dotGridEdge},
 	ConversionsKind: {Title: conversionsTitleDeco, Edge: conversionsEdge},
+	QuotesKind:      {Title: quotesTitleDeco, Edge: noEdge},
+	MapKind:         {Title: mapTitleDeco, Edge: mapEdge},
+	RecipesKind:     {Title: noTitleDeco, Edge: recipesEdge},
+	PlantsKind:      {Title: noTitleDeco, Edge: plantsEdge},
 }
+
+// noTitleDeco is the title deco of a kind with no title: none.
+func noTitleDeco(pageTitle) cozyTitleDeco { return cozyTitleDeco{} }
+
+// noEdge is the frame ornaments of a kind with no page frame: none.
+func noEdge(Box) []cozyOrn { return nil }
 
 // Cozy page settings, mm.
 const (
@@ -473,21 +485,41 @@ func drawCozyPage(pdf *pdfDoc, page Page, title string, l lettering, look cozyPa
 	if err := drawCozyFrameSnip(pdf, frame); err != nil {
 		return err
 	}
-	if title != "" {
-		t := layoutPageTitle(pdf, page, title, l)
-		d := look.Title(t)
-		if d.Back.W > 0 {
-			if d.Ribbon {
-				cozyRibbon(pdf, d.Back, titleNotch, d.Tone, l.colourIn)
-			} else {
-				cozyPill(pdf, d.Back, d.Tone, l.colourIn)
-			}
-		}
-		drawHeader(pdf, l, t.Band, t.Line)
-		drawOrns(pdf, d.Orns, l.colourIn)
-	}
+	drawCozyTitle(pdf, page, title, l, look)
 	drawOrns(pdf, look.Edge(frame), l.colourIn)
 	return pdf.Error()
+}
+
+// drawCozyCardsPage draws what a Cozy page of cut-out cards adds around
+// them: each card has its own cut frame, so there is no page frame; the
+// snip hint sits centred in the bottom margin, and the title, when there
+// is one, is dressed as drawCozyPage dresses it.
+func drawCozyCardsPage(pdf *pdfDoc, page Page, title string, l lettering, look cozyPageLook) error {
+	if err := cozySnip(pdf, page, cozySnipText); err != nil {
+		return err
+	}
+	drawCozyTitle(pdf, page, title, l, look)
+	return pdf.Error()
+}
+
+// drawCozyTitle draws title, when it is not empty, as drawPageTitle draws
+// it, over the back look sets behind it and with the ornaments look sets
+// beside it.
+func drawCozyTitle(pdf *pdfDoc, page Page, title string, l lettering, look cozyPageLook) {
+	if title == "" {
+		return
+	}
+	t := layoutPageTitle(pdf, page, title, l)
+	d := look.Title(t)
+	if d.Back.W > 0 {
+		if d.Ribbon {
+			cozyRibbon(pdf, d.Back, titleNotch, d.Tone, l.colourIn)
+		} else {
+			cozyPill(pdf, d.Back, d.Tone, l.colourIn)
+		}
+	}
+	drawHeader(pdf, l, t.Band, t.Line)
+	drawOrns(pdf, d.Orns, l.colourIn)
 }
 
 // cozyFrameSnip is the box of the snip hint, its text textW wide, centred

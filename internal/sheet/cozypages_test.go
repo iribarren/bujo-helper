@@ -3,6 +3,7 @@ package sheet
 import (
 	"bytes"
 	"fmt"
+	"image/color"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -102,10 +103,10 @@ func TestClassicPagesDrawNoCozyFrame(t *testing.T) {
 	}
 }
 
-// Cozy restyles every T4 kind: the page differs from Classic and has the
-// dashed cut frame, its dash reset after it.
+// Cozy restyles every kind: the page differs from Classic and has the
+// dashed cut frame (the page's, or each card's), its dash reset after it.
 func TestCozyRestylesThePages(t *testing.T) {
-	for _, c := range cozyPageCases() {
+	for _, c := range allCozyPageCases(t) {
 		t.Run(c.Name, func(t *testing.T) {
 			classic := pageStreams(renderPage(t, c.Kind, c.Settings, c.Options))
 			cozy := pageStreams(renderPage(t, c.Kind, cozyPageOf(c.Settings), c.Options))
@@ -123,11 +124,12 @@ func TestCozyRestylesThePages(t *testing.T) {
 	}
 }
 
-// Cozy keeps the layout of every T4 kind on every paper: as many pages,
-// each with the same lines of text in the same places.
+// Cozy keeps the layout of every kind on every paper: as many pages, each
+// with the same lines of text in the same places (but for the recipe
+// bullets, drawn as checkboxes) and the same images in the same places.
 func TestCozyKeepsThePageLayout(t *testing.T) {
 	for _, paper := range []string{DefaultPaper, "letter", "a5"} {
-		for _, c := range cozyPageCases() {
+		for _, c := range allCozyPageCases(t) {
 			t.Run(paper+" "+c.Name, func(t *testing.T) {
 				s := c.Settings
 				s.Paper = paper
@@ -140,8 +142,11 @@ func TestCozyKeepsThePageLayout(t *testing.T) {
 					t.Fatal("no text found on the classic page")
 				}
 				for i := range classic {
-					if got, want := pageTexts(cozy[i]), pageTexts(classic[i]); !reflect.DeepEqual(got, want) {
+					if got, want := pageTexts(cozy[i]), withoutBullets(pageTexts(classic[i])); !reflect.DeepEqual(got, want) {
 						t.Errorf("page %d: cozy texts\n%v\nwant\n%v", i+1, got, want)
+					}
+					if got, want := drawnImage.FindAllString(cozy[i], -1), drawnImage.FindAllString(classic[i], -1); !reflect.DeepEqual(got, want) {
+						t.Errorf("page %d: cozy images %v, want %v", i+1, got, want)
 					}
 				}
 			})
@@ -149,15 +154,21 @@ func TestCozyKeepsThePageLayout(t *testing.T) {
 	}
 }
 
-// Every point a Cozy page draws lies on the page, on every paper.
+// Every point a Cozy page adds lies on the page, on every paper.
 func TestCozyPagesDrawOnThePage(t *testing.T) {
 	for _, paper := range Papers {
-		for _, c := range cozyPageCases() {
+		for _, c := range allCozyPageCases(t) {
 			s := cozyPageOf(c.Settings)
 			s.Paper = paper.ID
 			box := Box{W: paper.Page.Width, H: paper.Page.Height}
+			// Classic's own points may leave the page where it clips them,
+			// as the map does.
+			classic := map[pathPoint]bool{}
+			for _, p := range pagePoints(pageStreams(renderPage(t, c.Kind, c.Settings.withPaper(paper.ID), c.Options)), paper.Page) {
+				classic[p] = true
+			}
 			for _, p := range pagePoints(pageStreams(renderPage(t, c.Kind, s, c.Options)), paper.Page) {
-				if !inBox(p, box) {
+				if !inBox(p, box) && !classic[p] {
 					t.Errorf("%s %s: point %v is off the page", paper.ID, c.Name, p)
 					break
 				}
@@ -173,7 +184,7 @@ var textObject = regexp.MustCompile(`(?s)q (?:[0-9.]+ g|[0-9.]+ [0-9.]+ [0-9.]+ 
 // is one Classic Colour-in uses too, white, the snip hint's, or the soft
 // dot colour of the dot grid.
 func TestCozyPagesColourInFillsOnlyWhite(t *testing.T) {
-	for _, c := range cozyPageCases() {
+	for _, c := range allCozyPageCases(t) {
 		t.Run(c.Name, func(t *testing.T) {
 			s := c.Settings
 			s.ColourIn = true
@@ -196,8 +207,12 @@ func TestCozyPagesColourInFillsOnlyWhite(t *testing.T) {
 	}
 }
 
-// cozyPageKinds are the kinds with a Cozy page look.
-var cozyPageKinds = []string{CalendarKind, HabitsKind, MoonKind, DotGridKind, ConversionsKind}
+// cozyPageKinds are the kinds with a Cozy page frame: recipes and plants
+// at page size.
+var cozyPageKinds = []string{CalendarKind, HabitsKind, MoonKind, DotGridKind, ConversionsKind, MapKind, RecipesKind, PlantsKind}
+
+// cozyTitledKinds are the kinds whose Cozy look dresses a title.
+var cozyTitledKinds = []string{CalendarKind, HabitsKind, MoonKind, DotGridKind, ConversionsKind, QuotesKind, MapKind}
 
 // titleFixture lays out title on paper in the lettering font.
 func titleFixture(t *testing.T, page Page, title, font string) pageTitle {
@@ -215,7 +230,7 @@ func titleFixture(t *testing.T, page Page, title, font string) pageTitle {
 // long titles on every paper; the back holds the text.
 func TestCozyPageTitleOrnamentsAvoidTheTitle(t *testing.T) {
 	titles := []string{"Up", "December 2026", "Kitchen conversions", "A very long title for a page that fills the whole band from side to side"}
-	for _, kind := range cozyPageKinds {
+	for _, kind := range cozyTitledKinds {
 		look, ok := cozyLooks[kind]
 		if !ok {
 			t.Fatalf("no cozy look for %s", kind)
@@ -467,4 +482,349 @@ func TestCozyConversionsTintEveryHeader(t *testing.T) {
 			}
 		}
 	}
+}
+
+// someQuotes are quotes of every length, with and without an author, one
+// from Wikiquote.
+func someQuotes() []QuoteCard {
+	return []QuoteCard{
+		{Text: "Not all those who wander are lost.", Author: "J.R.R. Tolkien"},
+		{Text: "If you look the right way, you can see that the whole world is a garden.", Author: "Frances Hodgson Burnett", Source: SourceWikiquote},
+		{Text: "Short."},
+		{Text: repeatTo("Isn't it nice to think that tomorrow is a new day with no mistakes in it yet? ", MaxQuoteRunes), Author: repeatTo("L. M. Montgomery ", MaxQuoteAuthorRunes)},
+		{Text: "I am not afraid of storms, for I am learning how to sail my ship.", Author: "Louisa May Alcott"},
+	}
+}
+
+// cozyCardPageCases are the kinds Cozy restyles in T5: quote cards in
+// every style and count, recipe and plant cards in every size with and
+// without a photo or plate, blank ones, and visited maps. Their images are
+// written to a temporary directory of t.
+func cozyCardPageCases(t *testing.T) []cozyPageCase {
+	t.Helper()
+	dir := t.TempDir()
+	tall := writeImage(t, dir, "Monstera - Monstera deliciosa.jpg", 60, 120, colorOf(40, 140, 60))
+	wide := writeImage(t, dir, "soup.png", 120, 50, colorOf(200, 120, 40))
+	soup, bread := shortRecipe("Soup"), shortRecipe("Bread")
+	soup.Photo = tall
+	bread.Photo = wide
+	fern := shortPlant("Fern")
+	plants := []Plant{{Image: tall, Water: "Weekly"}, {Image: wide}, fern}
+	var cases []cozyPageCase
+	for _, style := range QuoteStyles {
+		for _, n := range QuotesPerPage {
+			cases = append(cases, cozyPageCase{fmt.Sprintf("quotes %s %d", style, n), QuotesKind, PageSettings{}, quotesJSON(someQuotes(), style, n)})
+		}
+	}
+	cases = append(cases,
+		cozyPageCase{"quotes blank", QuotesKind, PageSettings{Title: "Little words"}, quotesJSON(nil, QuotesClassic, 6)},
+		cozyPageCase{"quotes lettered", QuotesKind, PageSettings{Font: "pacifico"}, quotesJSON(someQuotes(), QuotesFramed, 4)},
+	)
+	for _, size := range RecipeSizes {
+		cases = append(cases,
+			cozyPageCase{"recipes " + size, RecipesKind, PageSettings{}, recipesJSON([]Recipe{soup, bread, shortRecipe("Salad"), longRecipe()}, size)},
+			cozyPageCase{"recipes blank " + size, RecipesKind, PageSettings{}, recipesJSON(nil, size)},
+			cozyPageCase{"plants " + size, PlantsKind, PageSettings{Font: "pacifico"}, plantsJSON(plants, size)},
+			cozyPageCase{"plants blank " + size, PlantsKind, PageSettings{}, plantsJSON(nil, size)},
+		)
+	}
+	return append(cases,
+		cozyPageCase{"map", MapKind, PageSettings{}, `{"countries":["France","Spain","Japan","Peru"],"list":true}`},
+		cozyPageCase{"map europe untitled", MapKind, PageSettings{}, `{"region":"europe","countries":["Italy"],"list":false}`},
+		cozyPageCase{"map lettered", MapKind, PageSettings{Font: "pacifico", Title: "Where we have been"}, `{"countries":["Chile"]}`},
+	)
+}
+
+// allCozyPageCases are the make pages of every kind Cozy restyles.
+func allCozyPageCases(t *testing.T) []cozyPageCase {
+	t.Helper()
+	return append(cozyPageCases(), cozyCardPageCases(t)...)
+}
+
+// withoutBullets is texts without the recipe bullets, which Cozy draws as
+// checkboxes.
+func withoutBullets(texts []streamText) []streamText {
+	var out []streamText
+	for _, t := range texts {
+		if t.Text != "•" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// checkDress reports, for a card's dress d inside card, where an ornament
+// leaves the card or meets one of avoid, a back, a checkbox or another
+// ornament, or a back or checkbox leaves the card or meets one of avoid
+// other than its own label (one whose centre it holds).
+func checkDress(t *testing.T, name string, card Box, d cozyDress, avoid []Box) {
+	t.Helper()
+	room := cozyCardRoom(card)
+	var pieces []Box
+	for _, b := range d.Backs {
+		pieces = append(pieces, b.Box)
+	}
+	pieces = append(pieces, d.Checks...)
+	for _, p := range pieces {
+		if !boxInside(p, room) {
+			t.Errorf("%s: back %v leaves the card %v", name, p, card)
+		}
+		for _, a := range avoid {
+			if overlap(p, a) && !inBox(pathPoint{a.X + a.W/2, a.Y + a.H/2}, p) {
+				t.Errorf("%s: back %v meets the text %v", name, p, a)
+			}
+		}
+	}
+	for i, o := range d.Orns {
+		b := o.box()
+		if !boxInside(b, room) {
+			t.Errorf("%s: ornament %v leaves the card %v", name, b, card)
+		}
+		for _, a := range append(append([]Box{}, avoid...), pieces...) {
+			if overlap(b, a) {
+				t.Errorf("%s: ornament %v meets %v", name, b, a)
+			}
+		}
+		for _, p := range d.Orns[:i] {
+			if overlap(b, p.box()) {
+				t.Errorf("%s: ornaments %v and %v overlap", name, b, p.box())
+			}
+		}
+	}
+}
+
+// The dress of a Cozy quote card stays in the card, clear of its lines,
+// author and the other cards' dress, in every style and count on every
+// paper; each back holds its author.
+func TestCozyQuoteDressAvoidsTheText(t *testing.T) {
+	l, qm, tm := quoteMeasures(t, DefaultLetteringFont, false)
+	orns := 0
+	for _, paper := range Papers {
+		for _, style := range QuoteStyles {
+			for _, n := range QuotesPerPage {
+				o := QuotesOptions{Quotes: someQuotes(), Style: style, PerPage: n}
+				for _, s := range o.sheets(paper.Page, l, qm, tm, PageLabels{}.resolved()) {
+					for i, c := range s.Cards {
+						name := fmt.Sprintf("%s %s %d card %d", paper.ID, style, n, i)
+						d := cozyQuoteDress(style, i, c)
+						if c.Author.Text != "" && style != QuotesClassic && (len(d.Backs) != 1 || !boxInside(c.Author.Box, d.Backs[0].Box)) {
+							t.Errorf("%s: backs %v do not hold the author %v", name, d.Backs, c.Author.Box)
+						}
+						if c.Frame != (Box{}) {
+							for _, b := range d.Backs {
+								if !boxInside(b.Box, c.Frame) {
+									t.Errorf("%s: back %v crosses the frame %v", name, b.Box, c.Frame)
+								}
+							}
+						}
+						checkDress(t, name, c.Card, d, quoteTextBoxes(c))
+						orns += len(d.Orns)
+					}
+				}
+			}
+		}
+	}
+	if orns == 0 {
+		t.Error("no quote card has an ornament")
+	}
+}
+
+// recipeSheetsOn lays out o on paper with the measures it prints with.
+func recipeSheetsOn(t *testing.T, o RecipesOptions, page Page) []recipesSheet {
+	t.Helper()
+	l, lm, tm := quoteMeasures(t, DefaultLetteringFont, false)
+	return o.sheets(page, l, lm, tm, PageLabels{}.resolved())
+}
+
+// The dress of a Cozy recipe card stays in the card, clear of its texts,
+// writing lines and photo (tape on its corners excepted); each back holds
+// its label, each checkbox replaces its bullet, clear of the ingredient,
+// and the heart divider's lines stay clear too, for every size on every
+// paper, with and without photos, and on blank and continuation cards.
+func TestCozyRecipeDressAvoidsTheContent(t *testing.T) {
+	photo := "/photo.jpg"
+	soup, bread := shortRecipe("Soup"), shortRecipe("Bread")
+	soup.Photo = photo
+	recipes := []Recipe{soup, bread, longRecipe()}
+	hearts, tapes := 0, 0
+	for _, paper := range Papers {
+		for _, size := range RecipeSizes {
+			for _, list := range [][]Recipe{recipes, nil} {
+				o := RecipesOptions{Recipes: list, Size: size}
+				for p, s := range recipeSheetsOn(t, o, paper.Page) {
+					for i, c := range s.Cards {
+						name := fmt.Sprintf("%s %s page %d card %d", paper.ID, size, p, i)
+						d, divider := cozyRecipeDress(c, size, i)
+						avoid := recipeTextBoxes(c)
+						for _, orn := range d.Orns {
+							if orn.Doodle != nil {
+								if c.Photo != (Box{}) && overlap(orn.box(), c.Photo) {
+									t.Errorf("%s: ornament %v meets the photo %v", name, orn.box(), c.Photo)
+								}
+							} else {
+								tapes++
+							}
+						}
+						checkDress(t, name, c.Card, d, avoid)
+						bullets := 0
+						for _, tx := range c.Texts {
+							if tx.Part == recipeBullet {
+								bullets++
+							}
+						}
+						if len(d.Checks) != bullets {
+							t.Errorf("%s: %d checkboxes for %d bullets", name, len(d.Checks), bullets)
+						}
+						for _, l := range divider {
+							line := Box{X: l.X1, Y: l.Y1 - cozyDotWidth/2, W: l.X2 - l.X1, H: cozyDotWidth}
+							for _, a := range append(avoid, c.Photo) {
+								if overlap(line, a) {
+									t.Errorf("%s: divider line %v meets %v", name, line, a)
+								}
+							}
+							if !boxInside(line, cozyCardRoom(c.Card)) {
+								t.Errorf("%s: divider line %v leaves the card", name, line)
+							}
+						}
+						if len(divider) > 0 {
+							hearts++
+						}
+					}
+				}
+			}
+		}
+	}
+	if hearts == 0 || tapes == 0 {
+		t.Errorf("%d heart dividers and %d photo tapes, want some of each", hearts, tapes)
+	}
+}
+
+// The dress of a Cozy plant card stays in the card, clear of its texts
+// and writing lines; each field label's pill holds it and stops short of
+// the writing line beside it, for every size on every paper, with tall,
+// wide and no plates, and on blank cards.
+func TestCozyPlantDressAvoidsTheContent(t *testing.T) {
+	pdf := newPDF(A4)
+	if err := addPlantTextFonts(pdf, true); err != nil {
+		t.Fatal(err)
+	}
+	l := newLettering(DefaultLetteringFont, false)
+	if err := l.add(pdf); err != nil {
+		t.Fatal(err)
+	}
+	m := plantMeasure{title: l.measure(pdf), text: pdfMeasure(pdf), italic: pdfItalicMeasure(pdf)}
+	plants := []Plant{{Image: "/Monstera - Monstera deliciosa.jpg", Water: "Weekly"}, shortPlant("Fern"), {Image: "/Basil.png"}}
+	leaves := 0
+	for _, paper := range Papers {
+		for _, size := range RecipeSizes {
+			for _, list := range [][]Plant{plants, nil} {
+				o := PlantsOptions{Plants: list, Size: size}
+				for p, s := range o.sheets(paper.Page, l, m, PageLabels{}.resolved()) {
+					for i, c := range s.Cards {
+						for _, ratio := range []float64{0.5, 1, 2.4} {
+							var plate Box
+							if c.Plate != (Box{}) {
+								plate = containBox(c.Plate, ratio)
+							}
+							name := fmt.Sprintf("%s %s page %d card %d plate %v", paper.ID, size, p, i, ratio)
+							d := cozyPlantDress(c, size, plate, i)
+							checkDress(t, name, c.Card, d, plantTextBoxes(c))
+							labels := 0
+							for _, tx := range c.Texts {
+								if tx.Part != plantLabel {
+									continue
+								}
+								b := d.Backs[labels]
+								labels++
+								if !boxInside(tx.Box, b.Box) {
+									t.Errorf("%s: pill %v does not hold %v", name, b.Box, tx.Box)
+								}
+								for _, r := range c.Rules {
+									if r.Y >= b.Box.Y && r.Y <= b.Box.Y+b.Box.H && r.X1 < b.Box.X+b.Box.W {
+										t.Errorf("%s: pill %v meets the writing line %v", name, b.Box, r)
+									}
+								}
+							}
+							if labels != len(d.Backs) {
+								t.Errorf("%s: %d pills for %d labels", name, len(d.Backs), labels)
+							}
+							for _, orn := range d.Orns {
+								if orn.Doodle != nil {
+									leaves++
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if leaves == 0 {
+		t.Error("no plant name has leaves")
+	}
+}
+
+// The snip hint of a Cozy page of cards sits in the bottom margin, on the
+// page and clear of every card, for quote, recipe and plant cards of
+// every size on every paper.
+func TestCozyCardSnipClearsTheCards(t *testing.T) {
+	textW := snipWidth(t)
+	l, qm, tm := quoteMeasures(t, DefaultLetteringFont, false)
+	for _, paper := range Papers {
+		page := paper.Page
+		snip := cozySnipBox(page.Width/2, page.Height-MinMargin/2, textW)
+		if !boxInside(snip, Box{W: page.Width, H: page.Height}) {
+			t.Errorf("%s: snip %v leaves the page", paper.ID, snip)
+		}
+		var cards []Box
+		for _, n := range QuotesPerPage {
+			o := QuotesOptions{Quotes: someQuotes(), Style: QuotesClassic, PerPage: n}
+			for _, c := range o.sheets(page, l, qm, tm, PageLabels{}.resolved())[0].Cards {
+				cards = append(cards, c.Card)
+			}
+			cards = append(cards, o.sheets(page, l, qm, tm, PageLabels{}.resolved())[0].Credit.Box)
+		}
+		for _, size := range []string{RecipesA6, Recipes4x6} {
+			cards = append(cards, recipeSlots(page, size)...)
+		}
+		for _, c := range cards {
+			if overlap(snip, c) {
+				t.Errorf("%s: snip %v meets the card %v", paper.ID, snip, c)
+			}
+		}
+	}
+}
+
+// In Cozy, recipe and plant cards and quote cards draw each card's cut
+// line as the kit's cut frame: as many dashed cut-colour frames as cards,
+// and no Classic grey cut line.
+func TestCozyCardsCutAlongTheirFrames(t *testing.T) {
+	frame := rgbOp(cutLine, "RG") + "\n" + fmt.Sprintf("%.2f w", cozyFrameWidth*ptPerMM) + "\n" + cozyDashOp
+	classicCut := fmt.Sprintf("%.3f %.3f %.3f RG", float64(quotesCutR)/255, float64(quotesCutG)/255, float64(quotesCutB)/255)
+	for _, c := range []struct {
+		name, kind, options string
+		cards               int
+	}{
+		{"quotes 8", QuotesKind, quotesJSON(nil, QuotesBold, 8), 8},
+		{"recipes a6", RecipesKind, recipesJSON(nil, RecipesA6), 2},
+		{"plants 4x6", PlantsKind, plantsJSON(nil, Recipes4x6), 2},
+		{"recipes page", RecipesKind, recipesJSON(nil, RecipesPage), 1},
+	} {
+		stream := pageStreams(renderPage(t, c.kind, cozyPageOf(PageSettings{}), c.options))
+		if n := strings.Count(stream, frame); n != c.cards {
+			t.Errorf("%s: %d cut frames, want %d", c.name, n, c.cards)
+		}
+		if strings.Contains(stream, classicCut) {
+			t.Errorf("%s: draws the classic cut line", c.name)
+		}
+	}
+}
+
+// colorOf is the opaque colour r, g, b.
+func colorOf(r, g, b uint8) color.Color { return color.RGBA{r, g, b, 255} }
+
+// withPaper is s on paper.
+func (s PageSettings) withPaper(paper string) PageSettings {
+	s.Paper = paper
+	return s
 }

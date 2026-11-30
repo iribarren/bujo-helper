@@ -176,6 +176,13 @@ func (o QuotesOptions) draw(pdf *pdfDoc, page Page, title string, l lettering, l
 	}
 	for _, s := range o.sheets(page, l, l.measure(pdf), pdfMeasure(pdf), labels) {
 		pdf.AddPage()
+		if pdf.cozy() {
+			if err := drawCozyCardsPage(pdf, page, title, l, cozyLooks[QuotesKind]); err != nil {
+				return err
+			}
+			drawCozyQuotesSheet(pdf, s, l, o.Style)
+			continue
+		}
 		drawPageTitle(pdf, page, title, l)
 		drawQuotesSheet(pdf, s, l)
 	}
@@ -351,6 +358,161 @@ func drawQuotesSheet(pdf *pdfDoc, s quotesSheet, l lettering) {
 			pdf.SetFont(textFont, "", quotesAuthorSize)
 			pdf.Text(c.Author.Box.X, baseline(c.Author.Box.Y, quotesAuthorSize), c.Author.Text)
 		}
+	}
+	if s.Credit.Text != "" {
+		pdf.SetTextColor(textGrey, textGrey, textGrey)
+		pdf.SetFont(textFont, "", quotesCreditSize)
+		pdf.Text(s.Credit.Box.X, baseline(s.Credit.Box.Y, quotesCreditSize), s.Credit.Text)
+	}
+}
+
+// Cozy quote card settings, mm.
+const (
+	quoteCornerIn   = 1.5 // between the cut line and a corner ornament's box
+	quoteMarkSize   = 7.0 // the classic style's quote mark badge
+	quoteSparkle    = 4.0
+	quoteSmallSpark = 2.6
+	quoteHeartSize  = 3.0
+	quoteHeartGap   = 1.5 // between an author and its heart
+	quoteFlowerSize = 5.6 // the framed style's frame corners
+	quoteLeafSize   = 5.0
+	quoteFrameOrnIn = 0.9 // between a frame corner and its ornament's centre, each way
+	quoteFrameR     = 2.6 // the framed style's frame corners
+	quoteTapeW      = 16.0
+	quoteTapeH      = 4.0
+	quoteTapeY      = 2.9 // between the cut line and the tape's centre
+	quoteTapeDeg    = -3.0
+	quotePillPadX   = 2.0 // between an author and its pill
+	quoteRibbonPadX = 3.0 // between an author and its ribbon
+	quoteBackPadY   = 0.5 // above and below an author's pill or ribbon
+)
+
+// quotesTitleDeco sets a rose heart and lavender tape left of a quote
+// cards title and butter and lavender sparkles right of it, as far as the
+// band has room.
+func quotesTitleDeco(t pageTitle) cozyTitleDeco {
+	left := []cozyOrn{
+		doodleOrn(cozyHeart, titleDoodle, toneRose, false),
+		tapeOrn(cozyTape{W: titleTapeW, H: titleTapeH, Deg: -5}, toneLavender),
+	}
+	right := []cozyOrn{
+		doodleOrn(cozySparkle, titleDoodle, toneButter, false),
+		doodleOrn(cozySparkle, titleSmallSpark, toneLavender, false),
+	}
+	return cozyTitleDeco{Orns: cozyBeside(t.Band, t.Text, left, right)}
+}
+
+// cozyQuoteDress is the Cozy dress of card c, the i-th of its page, in the
+// quote style, after the design's three quote looks:
+//   - classic: a quote mark badge in the top left corner, a rose heart
+//     right of the author and a sparkle in the bottom right corner;
+//   - framed: the author on a sage pill, a flower on the frame's top left
+//     corner and a sage leaf on its bottom right one;
+//   - bold: the author on a rose ribbon, butter tape at the top, lavender
+//     sparkles in the top left corner and a butter one in the bottom right.
+//
+// The badge, flower and first sparkle take the card's tone, cycling down
+// the page. The backs keep within the room the layout leaves around the
+// author; an ornament that would leave the card or meet a line of text, a
+// back or an ornament before it is left out.
+func cozyQuoteDress(style string, i int, c quoteCardSheet) cozyDress {
+	tone := cozyTapeTone(i)
+	b := c.Card
+	corner := func(o cozyOrn, right, bottom bool) cozyOrn {
+		half := o.box().W / 2
+		x, y := b.X+quoteCornerIn+half, b.Y+quoteCornerIn+half
+		if right {
+			x = b.X + b.W - quoteCornerIn - half
+		}
+		if bottom {
+			y = b.Y + b.H - quoteCornerIn - half
+		}
+		return o.at(x, y)
+	}
+	var d cozyDress
+	var orns []cozyOrn
+	switch style {
+	case QuotesFramed:
+		if c.Author.Text != "" {
+			d.Backs = append(d.Backs, cozyBack{Box: cozyLabelBack(c.Author.Box, quotePillPadX, quoteBackPadY), Tone: toneSage})
+		}
+		f := c.Frame
+		orns = []cozyOrn{
+			doodleOrn(cozyFlower, quoteFlowerSize, tone, true).at(f.X+quoteFrameOrnIn, f.Y+quoteFrameOrnIn),
+			doodleOrn(cozyLeaf, quoteLeafSize, toneSage, true).at(f.X+f.W-quoteFrameOrnIn, f.Y+f.H-quoteFrameOrnIn),
+		}
+	case QuotesBold:
+		if c.Author.Text != "" {
+			d.Backs = append(d.Backs, cozyBack{Box: cozyLabelBack(c.Author.Box, quoteRibbonPadX, quoteBackPadY), Tone: toneRose, Ribbon: true})
+		}
+		first := corner(doodleOrn(cozySparkle, quoteSparkle, toneLavender, false), false, false)
+		orns = []cozyOrn{
+			tapeOrn(cozyTape{X: b.X + b.W/2, Y: b.Y + quoteTapeY, W: quoteTapeW, H: quoteTapeH, Deg: quoteTapeDeg}, toneButter),
+			first,
+			doodleOrn(cozySparkle, quoteSmallSpark, toneLavender, false).at(first.Spot.X+quoteSparkle, first.Spot.Y+quoteSparkle*0.8),
+			corner(doodleOrn(cozySparkle, quoteSparkle, toneButter, false), true, true),
+		}
+	default:
+		orns = []cozyOrn{corner(doodleOrn(cozyQuoteMark, quoteMarkSize, tone, false), false, false)}
+		if a := c.Author.Box; c.Author.Text != "" {
+			orns = append(orns, doodleOrn(cozyHeart, quoteHeartSize, toneRose, false).at(a.X+a.W+quoteHeartGap+quoteHeartSize/2, a.Y+a.H/2))
+		}
+		orns = append(orns, corner(doodleOrn(cozySparkle, quoteSparkle, cozyTapeTone(i+1), false), true, true))
+	}
+	avoid := quoteTextBoxes(c)
+	for _, k := range d.Backs {
+		avoid = append(avoid, k.Box)
+	}
+	d.Orns = cozyFree(orns, cozyCardRoom(b), avoid)
+	return d
+}
+
+// quoteTextBoxes are the line boxes of the text of card c: its quote lines
+// and its author.
+func quoteTextBoxes(c quoteCardSheet) []Box {
+	var out []Box
+	for _, line := range c.Lines {
+		out = append(out, line.Box)
+	}
+	if c.Author.Text != "" {
+		out = append(out, c.Author.Box)
+	}
+	return out
+}
+
+// drawCozyQuotesSheet draws s on the current page in the Cozy style: each
+// card's cut line as the kit's cut frame, the framed style's frame rounded
+// in sage, then each card's dress (see cozyQuoteDress) with its quote in
+// ink and its author in plum, or in its back's dark ink, the same text in
+// the same places as drawQuotesSheet; then the credit caption.
+func drawCozyQuotesSheet(pdf *pdfDoc, s quotesSheet, l lettering, style string) {
+	for _, c := range s.Cards {
+		cozyFrame(pdf, c.Card, cozyFrameR)
+	}
+	for i, c := range s.Cards {
+		if c.Frame != (Box{}) {
+			cozyCell(pdf, c.Frame, quoteFrameR, sageDeep, nil, false)
+		}
+		d := cozyQuoteDress(style, i, c)
+		d.draw(pdf, l.colourIn)
+		pdf.SetTextColor(ink.R, ink.G, ink.B)
+		for _, line := range c.Lines {
+			l.setFont(pdf, c.Size)
+			l.text(pdf, line.Box.X, baseline(line.Box.Y, c.Size), c.Size, line.Text)
+		}
+		if c.Author.Text != "" {
+			a := plum
+			if len(d.Backs) > 0 {
+				a = d.Backs[0].Tone.colours().Ink
+			}
+			if l.colourIn {
+				a = ink
+			}
+			pdf.SetTextColor(a.R, a.G, a.B)
+			pdf.SetFont(textFont, "", quotesAuthorSize)
+			pdf.Text(c.Author.Box.X, baseline(c.Author.Box.Y, quotesAuthorSize), c.Author.Text)
+		}
+		drawOrns(pdf, d.Orns, l.colourIn)
 	}
 	if s.Credit.Text != "" {
 		pdf.SetTextColor(textGrey, textGrey, textGrey)
