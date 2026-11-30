@@ -344,6 +344,14 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         specimen.append(change, sample, meta);
         shared.letteringGroup.classList.add('lettering-card');
         shared.letteringGroup.querySelector(':scope > legend')!.after(specimen);
+        // Change font is enabled with the picker, however the picker's state
+        // changes (e.g. the font list loading after the formats).
+        const picker = shared.lettering.picker.button;
+        const follow = () => {
+            change.disabled = picker.disabled;
+        };
+        new MutationObserver(follow).observe(picker, {attributes: true, attributeFilter: ['disabled']});
+        follow();
         return {specimen, change, sample, meta};
     })();
 
@@ -828,7 +836,6 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         const format = currentFormat();
         const picker = shared.lettering.picker;
         lettering.specimen.hidden = !(format?.usesLettering ?? false);
-        lettering.change.disabled = picker.button.disabled;
         const font = picker.current();
         const name = font ? label('font', font.id, font.label) : '';
         lettering.sample.textContent = format?.usesHeader ? headerInput.value.trim() || headerExample(format.id) : name;

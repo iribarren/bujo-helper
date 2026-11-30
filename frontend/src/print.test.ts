@@ -1620,6 +1620,29 @@ describe('Print covers look', () => {
             expect(el('print-lettering-sample').textContent).toBe(el('print-font-name').textContent);
         });
 
+        it('follows the font picker when it is enabled or disabled another way', async () => {
+            chooseFormat('checklist');
+            const change = el<HTMLButtonElement>('print-change-font');
+            expect(change.disabled).toBe(false);
+            // E.g. the font list loading after the formats.
+            el<HTMLButtonElement>('print-font').disabled = true;
+            await vi.waitFor(() => expect(change.disabled).toBe(true));
+            el<HTMLButtonElement>('print-font').disabled = false;
+            await vi.waitFor(() => expect(change.disabled).toBe(false));
+        });
+
+        it('says whether the outlines print as Colour-in is toggled', () => {
+            chooseFormat('fullpage');
+            const meta = el('print-lettering-meta');
+            const box = el<HTMLInputElement>('print-colour-in');
+            expect(meta.textContent).toMatch(/ · outlines off$/);
+            box.click();
+            expect(box.checked).toBe(true);
+            expect(meta.textContent).toMatch(/ · outlines on$/);
+            box.click();
+            expect(meta.textContent).toMatch(/ · outlines off$/);
+        });
+
         it('opens the font picker with Change font', () => {
             chooseFormat('checklist');
             const change = el<HTMLButtonElement>('print-change-font');
