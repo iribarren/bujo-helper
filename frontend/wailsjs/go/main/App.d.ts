@@ -59,6 +59,8 @@ export function PrintPapers():Promise<Array<main.PrintPaperInfo>>;
 
 export function PrintSizes():Promise<Array<main.PrintSizeInfo>>;
 
+export function RetryItem(arg1:main.RetryRequest):Promise<void>;
+
 export function SavePagesPrefs(arg1:settings.PagesPrefs):Promise<void>;
 
 export function SavePrintPrefs(arg1:settings.PrintPrefs):Promise<void>;

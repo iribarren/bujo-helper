@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
-import {Cancel, ChooseFolder, ExportPage, FirstRun, GetSettings, ListCovers, OpenFolder, Start} from '../wailsjs/go/main/App';
+import {Cancel, ChooseFolder, ExportPage, FirstRun, GetSettings, ListCovers, OpenFolder, RetryItem, Start} from '../wailsjs/go/main/App';
 import {main} from '../wailsjs/go/models';
 import {BrowserOpenURL, EventsOn} from '../wailsjs/runtime/runtime';
 import {has} from './i18n';
@@ -1224,6 +1224,133 @@ describe('stop', () => {
         escape(close);
         expect(toast.element.isConnected).toBe(false);
         expect(Cancel).not.toHaveBeenCalled();
+    });
+});
+
+describe('try again', () => {
+    afterEach(async () => {
+        await useLanguage('en');
+        el('banner-close').click();
+        vi.mocked(RetryItem).mockReset();
+        await resetFolders();
+    });
+
+    const views = ['Dune', 'Circe', 'Emma', 'Robin', 'Blank', 'Nothing'].map((title, index) =>
+        new main.ItemView({index, title, creator: index === 1 ? 'Madeline Miller' : ''}));
+
+    function item(index: number, status: string, extra: Record<string, string> = {}) {
+        const v = views[index];
+        return {index, title: v.title, creator: v.creator, status, path: '', source: '', matched: '', code: '', error: '', ...extra};
+    }
+
+    const row = (index: number) => el('results').children[index] as HTMLLIElement;
+    const retry = (index: number) => row(index).querySelector<HTMLButtonElement>('button.retry');
+    const sticker = (index: number) => row(index).querySelector<HTMLElement>('.sticker')!;
+
+    // finishedJob runs a job whose rows end ok, no match, failed with
+    // Go's error only, stopped, empty title and no sources.
+    async function finishedJob() {
+        selectType('books');
+        el<HTMLInputElement>('output-dir').value = '/covers';
+        el<HTMLInputElement>('country').value = 'gb';
+        el<HTMLTextAreaElement>('items').value = 'Dune\nCirce, Madeline Miller\nEmma\nRobin\nBlank\nNothing';
+        vi.mocked(Start).mockResolvedValueOnce(views);
+        el('start').click();
+        await vi.waitFor(() => expect(el('results').children.length).toBe(6));
+        handler('job:item')(item(0, 'ok', {path: '/covers/Dune.jpg', source: 'Apple Books'}));
+        handler('job:item')(item(1, 'failed', {code: 'not_found', error: 'no match'}));
+        handler('job:item')(item(2, 'failed', {error: 'HTTP 500'}));
+        handler('job:item')(item(3, 'cancelled', {code: 'cancelled'}));
+        handler('job:item')(item(4, 'failed', {code: 'empty_title'}));
+        handler('job:item')(item(5, 'failed', {code: 'no_providers'}));
+        expect(retry(1)?.disabled).toBe(true);
+        handler('job:done')({ok: 1, failed: 4, cancelled: 1});
+        await vi.waitFor(() => expect(el('start').hidden).toBe(false));
+        el<HTMLInputElement>('country').value = 'es';
+    }
+
+    it('replaces the sticker of a row that found nothing or failed, with a tooltip', async () => {
+        await finishedJob();
+        expect([0, 1, 2, 3, 4, 5].map((i) => retry(i) !== null)).toEqual([false, true, true, false, false, false]);
+        expect(retry(1)?.textContent).toBe('Try again');
+        expect(retry(1)?.type).toBe('button');
+        expect(retry(1)?.title).toBe('Searches every source again for just this one');
+        expect(retry(1)?.disabled).toBe(false);
+        expect(sticker(1).hidden).toBe(true);
+        expect(sticker(0).hidden).toBe(false);
+        expect(sticker(1).getAttribute('aria-label')).toBe('failed');
+        await useLanguage('es');
+        expect(retry(1)?.textContent).toBe(es['download.tryAgain']);
+        expect(retry(1)?.title).toBe(es['download.tryAgainTitle']);
+    });
+
+    it('searches again for that item, the row waiting meanwhile, and counts a saved cover', async () => {
+        await finishedJob();
+        retry(1)?.click();
+        expect(RetryItem).toHaveBeenCalledWith(new main.RetryRequest({
+            mediaType: 'books', title: 'Circe', creator: 'Madeline Miller', outputDir: '/covers', country: 'gb', index: 1,
+        }));
+        expect(row(1).className).toBe('result pending');
+        expect(sticker(1).hidden).toBe(false);
+        expect(sticker(1).textContent).toBe('Searching...');
+        expect(retry(1)).toBeNull();
+        expect(row(1).querySelector('.result-thumb')?.className).toBe('result-thumb');
+        // One search at a time, and no batch meanwhile.
+        expect(retry(2)?.disabled).toBe(true);
+        expect(el<HTMLButtonElement>('start').disabled).toBe(true);
+
+        handler('job:item')(item(1, 'ok', {path: '/covers/Circe.jpg', source: 'Open Library', thumbUrl: '/thumbs?path=c'}));
+        expect(row(1).className).toBe('result ok');
+        expect(sticker(1).textContent).toBe('Saved');
+        expect(row(1).querySelector('.result-thumb img')?.getAttribute('src')).toBe('/thumbs?path=c');
+        expect(el('summary').textContent).toBe('2 downloaded, 3 failed, 1 cancelled');
+        expect(el('progress-text').textContent).toBe('6 of 6 done');
+        handler('job:retry-done')({index: 1, status: 'ok'});
+        expect(retry(2)?.disabled).toBe(false);
+        expect(el<HTMLButtonElement>('start').disabled).toBe(false);
+    });
+
+    it('shows the button again when the item still finds nothing', async () => {
+        await finishedJob();
+        retry(2)?.click();
+        handler('job:item')(item(2, 'failed', {code: 'not_found'}));
+        handler('job:retry-done')({index: 2, status: 'failed'});
+        expect(retry(2)?.disabled).toBe(false);
+        expect(row(2).querySelector('.result-detail')?.textContent).toBe('No match yet. Check the spelling.');
+        expect(el('summary').textContent).toBe('1 downloaded, 4 failed, 1 cancelled');
+    });
+
+    it('puts the row back and shows why when the search cannot start', async () => {
+        await finishedJob();
+        vi.mocked(RetryItem).mockRejectedValueOnce(new Error('a download is already running'));
+        retry(1)?.click();
+        await vi.waitFor(() => expect(el('banner').hidden).toBe(false));
+        expect(el('banner-text').textContent).toBe('a download is already running');
+        expect(row(1).className).toBe('result failed');
+        expect(retry(1)?.disabled).toBe(false);
+        expect(el<HTMLButtonElement>('start').disabled).toBe(false);
+    });
+
+    it('puts the row back when the search ends without a result', async () => {
+        await finishedJob();
+        retry(1)?.click();
+        handler('job:retry-done')({index: 1, status: '', error: 'create output directory: denied'});
+        expect(el('banner-text').textContent).toBe('create output directory: denied');
+        expect(row(1).className).toBe('result failed');
+        expect(sticker(1).hidden).toBe(true);
+        expect(retry(1)?.disabled).toBe(false);
+        expect(el('summary').textContent).toBe('1 downloaded, 4 failed, 1 cancelled');
+    });
+
+    it('stops with Esc', async () => {
+        await finishedJob();
+        retry(1)?.click();
+        vi.mocked(Cancel).mockClear();
+        document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+        expect(Cancel).toHaveBeenCalledTimes(1);
+        handler('job:item')(item(1, 'cancelled', {code: 'cancelled'}));
+        handler('job:retry-done')({index: 1, status: 'cancelled'});
+        expect(el('summary').textContent).toBe('1 downloaded, 3 failed, 2 cancelled');
     });
 });
 

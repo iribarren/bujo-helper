@@ -110,6 +110,10 @@ export function PrintSizes() {
   return window['go']['main']['App']['PrintSizes']();
 }
 
+export function RetryItem(arg1) {
+  return window['go']['main']['App']['RetryItem'](arg1);
+}
+
 export function SavePagesPrefs(arg1) {
   return window['go']['main']['App']['SavePagesPrefs'](arg1);
 }

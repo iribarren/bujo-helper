@@ -70,6 +70,8 @@ export const en = {
     'download.neverOverwrite': 'Existing files are never overwritten.',
     'download.stop': 'Stop',
     'download.stopTitle': 'Stops after the current cover. Saved ones stay.',
+    'download.tryAgain': 'Try again',
+    'download.tryAgainTitle': 'Searches every source again for just this one',
     'download.openFolder': 'Open folder',
     'download.printThese': 'Print these covers',
     'download.sources': 'Looks in {sources}, in that order.',

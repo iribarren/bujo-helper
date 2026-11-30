@@ -59,6 +59,8 @@ export const es: Messages = {
     'download.neverOverwrite': 'Nunca se sobrescriben los archivos que ya existen.',
     'download.stop': 'Parar',
     'download.stopTitle': 'Se detiene tras la portada actual. Las ya guardadas se quedan.',
+    'download.tryAgain': 'Reintentar',
+    'download.tryAgainTitle': 'Vuelve a buscar en todas las fuentes solo esta',
     'download.openFolder': 'Abrir carpeta',
     'download.printThese': 'Imprimir estas portadas',
     'download.sources': 'Busca en {sources}, por este orden.',

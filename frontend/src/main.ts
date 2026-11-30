@@ -10,6 +10,7 @@ import {
     ImportCSV,
     MediaTypes,
     OpenFolder,
+    RetryItem,
     SaveSampleCSV,
     Start,
 } from '../wailsjs/go/main/App';
@@ -51,6 +52,14 @@ interface DoneEvent {
     ok: number;
     failed: number;
     cancelled: number;
+    error?: string;
+}
+
+// Payload of the "job:retry-done" event (Go: RetryDoneEvent): the row's new
+// status, "" when the search could not run (error says why).
+interface RetryDoneEvent {
+    index: number;
+    status: string;
     error?: string;
 }
 
@@ -171,8 +180,16 @@ let builtInBGGToken = false;
 let running = false;
 let total = 0;
 let finished = 0;
-// The folder of the current or last job, for "Open folder".
+// The folder of the current or last job, for "Open folder", and its media
+// type and country, for Try again.
 let jobFolder = '';
+let jobMediaType = '';
+let jobCountry = '';
+// The row Try again searches for, null while none; its result before, to
+// put back if the search gives none; whether the new result arrived.
+let retrying: number | null = null;
+let retryBefore: ItemEvent | undefined;
+let retryAnswered = false;
 let rows = new Map<number, HTMLLIElement>();
 // The result of each finished row, to show it again in another language.
 let results = new Map<number, ItemEvent>();
@@ -411,6 +428,28 @@ function setRunning(on: boolean) {
     ui.start.hidden = on;
     ui.cancel.hidden = !on;
     ui.cancel.disabled = false;
+    updateBusy();
+}
+
+// busy reports whether Go runs a job: a batch, or one Try again.
+function busy(): boolean {
+    return running || retrying !== null;
+}
+
+// updateBusy allows one job at a time: no Start or Try again while one
+// runs.
+function updateBusy() {
+    ui.start.disabled = busy();
+    for (const button of Array.from(ui.results.querySelectorAll<HTMLButtonElement>('button.retry'))) {
+        button.disabled = busy();
+    }
+}
+
+// canRetry reports whether searching again may find the item: it found
+// no match or failed without a code (e.g. a network error); not a stopped
+// one, an empty title or a media type without sources.
+function canRetry(ev: ItemEvent): boolean {
+    return ev.status === 'failed' && (!ev.code || ev.code === 'not_found');
 }
 
 // statusText is the translated name of an item status, for its icon.
@@ -433,6 +472,9 @@ function failureText(ev: ItemEvent): string {
 // Saved, No match or Failed, Stopped. Its aria-label stays the status name.
 function renderSticker(row: HTMLLIElement, status: string, code = '') {
     const sticker = row.querySelector<HTMLElement>('.status')!;
+    // A row showing its sticker shows no Try again.
+    row.querySelector('button.retry')?.remove();
+    sticker.hidden = false;
     sticker.className = `status sticker ${STICKERS[status] ?? 'sticker-stopped'}`;
     sticker.setAttribute('aria-label', statusText(status));
     const key = status === 'failed' && code === 'not_found' ? 'sticker.not_found' : `sticker.${status}`;
@@ -502,10 +544,24 @@ function renderThumb(row: HTMLLIElement, ev: ItemEvent) {
     slot.replaceChildren(img);
 }
 
+// renderRetry puts Try again in place of a row's sticker (which stays, hidden,
+// as the status holder).
+function renderRetry(row: HTMLLIElement, ev: ItemEvent) {
+    const sticker = row.querySelector<HTMLElement>('.status')!;
+    sticker.hidden = true;
+    const button = el('button', 'retry', t('download.tryAgain'));
+    button.type = 'button';
+    button.title = t('download.tryAgainTitle');
+    button.disabled = busy();
+    button.addEventListener('click', () => retryItem(ev.index));
+    sticker.after(button);
+}
+
 // renderResult shows a finished item in its row.
 function renderResult(row: HTMLLIElement, ev: ItemEvent) {
     row.className = `result ${ev.status}`;
     renderSticker(row, ev.status, ev.code);
+    if (canRetry(ev)) renderRetry(row, ev);
     renderThumb(row, ev);
     const detail = row.querySelector<HTMLElement>('.result-detail')!;
     if (ev.status === 'ok') {
@@ -521,6 +577,10 @@ function renderResult(row: HTMLLIElement, ev: ItemEvent) {
 }
 
 function applyResult(ev: ItemEvent) {
+    if (retrying !== null && ev.index === retrying) {
+        applyRetryResult(ev);
+        return;
+    }
     const row = rows.get(ev.index);
     if (!row) return;
     results.set(ev.index, ev);
@@ -579,7 +639,7 @@ function finishJob(done: DoneEvent) {
 // --- actions ---------------------------------------------------------------
 
 async function startDownload() {
-    if (running) return;
+    if (busy()) return;
     hideError();
     const country = ui.country.value.trim().toLowerCase();
     if (!/^[a-z]{2}$/.test(country)) {
@@ -601,6 +661,8 @@ async function startDownload() {
     lastDone = null;
     showFolderActions(false);
     jobFolder = ui.outputDir.value;
+    jobMediaType = ui.mediaType.value;
+    jobCountry = country;
     try {
         const views = await Start(new main.StartRequest({
             mediaType: ui.mediaType.value,
@@ -623,6 +685,74 @@ async function startDownload() {
     earlyItems = [];
     if (earlyDone) finishJob(earlyDone);
     earlyDone = null;
+}
+
+// The summary's count of each item status.
+const SUMMARY_COUNTS: Record<string, 'ok' | 'failed' | 'cancelled'> = {ok: 'ok', failed: 'failed', cancelled: 'cancelled'};
+
+// retryItem searches every source again for the item of a finished row:
+// the row waits (Searching…) until its new result arrives.
+async function retryItem(index: number) {
+    const before = results.get(index);
+    const row = rows.get(index);
+    if (!before || !row || busy()) return;
+    hideError();
+    retrying = index;
+    retryBefore = before;
+    retryAnswered = false;
+    results.delete(index);
+    row.className = 'result pending';
+    // The plain paper slot while it searches.
+    const slot = row.querySelector<HTMLElement>('.result-thumb')!;
+    slot.className = 'result-thumb';
+    slot.replaceChildren();
+    renderPending(row);
+    updateBusy();
+    try {
+        await RetryItem(new main.RetryRequest({
+            mediaType: jobMediaType,
+            title: before.title,
+            creator: before.creator,
+            outputDir: jobFolder,
+            country: jobCountry,
+            index,
+        }));
+    } catch (err) {
+        if (retrying === index) endRetry();
+        showError(errorText(err));
+    }
+}
+
+// applyRetryResult shows the new result of the row Try again searched
+// for, moving it in the summary from its old status to the new one; the
+// progress stays (the item was done already).
+function applyRetryResult(ev: ItemEvent) {
+    const row = rows.get(ev.index);
+    if (!row) return;
+    retryAnswered = true;
+    results.set(ev.index, ev);
+    renderResult(row, ev);
+    const from = SUMMARY_COUNTS[retryBefore?.status ?? ''];
+    const to = SUMMARY_COUNTS[ev.status];
+    if (lastDone && from && to && from !== to) {
+        lastDone = {...lastDone, [from]: lastDone[from] - 1, [to]: lastDone[to] + 1};
+        renderSummary(lastDone);
+    }
+}
+
+// endRetry ends Try again; a row whose search gave no result shows its old
+// one again.
+function endRetry() {
+    const index = retrying;
+    const before = retryBefore;
+    retrying = null;
+    retryBefore = undefined;
+    const row = index === null ? undefined : rows.get(index);
+    if (row && before && !retryAnswered) {
+        results.set(before.index, before);
+        renderResult(row, before);
+    }
+    updateBusy();
 }
 
 async function cancelDownload() {
@@ -763,6 +893,12 @@ EventsOn('job:item', (ev: ItemEvent) => {
 
 EventsOn('ratelimit:wait', showRateLimit);
 
+EventsOn('job:retry-done', (done: RetryDoneEvent) => {
+    if (done.index !== retrying) return;
+    endRetry();
+    if (done.error) showError(done.error);
+});
+
 EventsOn('job:done', (done: DoneEvent) => {
     if (awaitingStart) {
         earlyDone = done;
@@ -824,11 +960,11 @@ ui.printThese.addEventListener('click', () => {
     tabs.select('print', true);
 });
 
-// Esc stops a running download, like Stop, while the Download tab shows and
+// Esc stops a running download, like Stop (or a Try again search), while the Download tab shows and
 // Esc has nothing else to close: an open dialog (Settings), the lettering
 // font picker, or the toast that has focus (it closes the toast instead).
 document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.defaultPrevented || !running || ui.cancel.disabled) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || !busy() || (running && ui.cancel.disabled)) return;
     if ((appRoot.dataset.tab ?? 'download') !== 'download') return;
     if (document.querySelector('dialog[open], .font-picker-button[aria-expanded="true"]')) return;
     if (document.activeElement?.closest('.toast-stack')) return;

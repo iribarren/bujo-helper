@@ -250,6 +250,28 @@ export namespace main {
 	        this.default = source["default"];
 	    }
 	}
+	export class RetryRequest {
+	    mediaType: string;
+	    title: string;
+	    creator: string;
+	    outputDir: string;
+	    country: string;
+	    index: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RetryRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mediaType = source["mediaType"];
+	        this.title = source["title"];
+	        this.creator = source["creator"];
+	        this.outputDir = source["outputDir"];
+	        this.country = source["country"];
+	        this.index = source["index"];
+	    }
+	}
 	export class StartRequest {
 	    mediaType: string;
 	    text: string;

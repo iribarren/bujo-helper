@@ -1613,6 +1613,15 @@ textarea {
     flex: none;
 }
 
+/* Try again, in place of a failed row's sticker. */
+.result button.retry {
+    flex: none;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+}
+
 /* The Searching sticker's dots sit close to the word. */
 .sticker-busy {
     gap: 0;
