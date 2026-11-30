@@ -80,6 +80,12 @@ type PageLabels struct {
 	PlantNotes string
 	// Conversions are the words of the kitchen conversions page.
 	Conversions ConversionLabels
+	// Snip is the Cozy hint at the foot of a page of cut-out cards (quote,
+	// recipe and plant cards); "snip along the dashes". Trim is the Cozy
+	// hint on the frame of every other make page; "trim to your journal
+	// along the dashes".
+	Snip string
+	Trim string
 	// Language is the language of country names: "es" prints the Spanish
 	// ones, anything else the English ones ("en").
 	Language string
@@ -117,6 +123,8 @@ func (l PageLabels) resolved() PageLabels {
 		PlantSoil:         or(l.PlantSoil, "Soil"),
 		PlantNotes:        or(l.PlantNotes, "Notes"),
 		Conversions:       l.Conversions.resolved(),
+		Snip:              or(l.Snip, cozySnipText),
+		Trim:              or(l.Trim, cozyTrimText),
 		Language:          nameLanguage(l.Language),
 	}
 }
@@ -377,6 +385,7 @@ func buildPage(kind string, s PageSettings, options json.RawMessage) (*pdfDoc, e
 	l := newLettering(s.Font, s.ColourIn)
 	pdf := newPDF(paper.Page)
 	pdf.style = normStyle(s.Style)
+	pdf.snip, pdf.trim = labels.Snip, labels.Trim
 	if title != "" {
 		if err := l.add(pdf); err != nil {
 			return nil, err
@@ -482,12 +491,26 @@ const (
 func drawCozyPage(pdf *pdfDoc, page Page, title string, l lettering, look cozyPageLook) error {
 	frame := cozyPageFrame(page)
 	cozyFrame(pdf, frame, cozyFrameR)
-	if err := drawCozyFrameSnip(pdf, frame); err != nil {
+	hint, err := drawCozyFrameSnip(pdf, frame)
+	if err != nil {
 		return err
 	}
 	drawCozyTitle(pdf, page, title, l, look)
-	drawOrns(pdf, look.Edge(frame), l.colourIn)
+	drawOrns(pdf, edgesClearOf(look.Edge(frame), hint), l.colourIn)
 	return pdf.Error()
+}
+
+// edgesClearOf returns the edge ornaments of edges that do not meet the
+// hint box (none for no hint): a long hint, in another language, takes
+// the place of a tape on the bottom edge.
+func edgesClearOf(edges []cozyOrn, hint Box) []cozyOrn {
+	var out []cozyOrn
+	for _, o := range edges {
+		if hint == (Box{}) || !boxesMeet(o.box(), hint) {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 // drawCozyCardsPage draws what a Cozy page of cut-out cards adds around
@@ -495,7 +518,7 @@ func drawCozyPage(pdf *pdfDoc, page Page, title string, l lettering, look cozyPa
 // snip hint sits centred in the bottom margin, and the title, when there
 // is one, is dressed as drawCozyPage dresses it.
 func drawCozyCardsPage(pdf *pdfDoc, page Page, title string, l lettering, look cozyPageLook) error {
-	if err := cozySnip(pdf, page, cozySnipText); err != nil {
+	if err := cozySnip(pdf, page, pdf.snipHint()); err != nil {
 		return err
 	}
 	drawCozyTitle(pdf, page, title, l, look)
@@ -533,23 +556,25 @@ func cozyFrameSnip(frame Box, textW float64) (Box, bool) {
 	return b, boxInside(b, bottomMargin)
 }
 
-// drawCozyFrameSnip draws the snip hint on the bottom edge of frame, when
-// it fits there.
-func drawCozyFrameSnip(pdf *pdfDoc, frame Box) error {
+// drawCozyFrameSnip draws the trim hint (see pdfDoc.trimHint) on the
+// bottom edge of frame, when it fits there, and returns its box (zero
+// when it does not fit).
+func drawCozyFrameSnip(pdf *pdfDoc, frame Box) (Box, error) {
+	text := pdf.trimHint()
 	if err := addLetteringFont(pdf, LetteringFont(cozyHandFont)); err != nil {
-		return err
+		return Box{}, err
 	}
 	f := pdf.font
 	pdf.SetFont(cozyHandFont, "", cozySnipPt)
-	textW := pdf.GetStringWidth(cozySnipText)
+	textW := pdf.GetStringWidth(text)
 	if f.family != "" {
 		pdf.SetFont(f.family, f.style, f.size)
 	}
 	b, ok := cozyFrameSnip(frame, textW)
 	if !ok {
-		return nil
+		return Box{}, nil
 	}
-	return cozySnipAt(pdf, b.X+b.W/2, b.Y+b.H/2, cozySnipText, true)
+	return b, cozySnipAt(pdf, b.X+b.W/2, b.Y+b.H/2, text, true)
 }
 
 // titleBack is the box behind text t, padX wider each side and

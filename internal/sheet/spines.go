@@ -33,7 +33,7 @@ func buildSpines(pdf *pdfDoc, grid Grid, paths []string) error {
 	for _, page := range pages {
 		pdf.AddPage()
 		if pdf.cozy() {
-			if err := cozySnip(pdf, grid.Page, cozySnipText); err != nil {
+			if err := cozySnip(pdf, grid.Page, pdf.snipHint()); err != nil {
 				return err
 			}
 		}

@@ -211,6 +211,7 @@ type Labels struct {
 	CardDate string // a card's date field when DateLabel is "", without the colon; "Date"
 	Credits  string // the heading of credits pages; "Credits"
 	Fonts    string // the heading of the fonts section of credits pages; "Fonts"
+	Snip     string // the Cozy hint at the foot of a sheet; "snip along the dashes"
 }
 
 // labels returns o.Labels, trimmed, with every empty field set to its
@@ -230,6 +231,7 @@ func (o Options) labels() Labels {
 		CardDate: or(l.CardDate, cardDateText),
 		Credits:  or(l.Credits, creditsText),
 		Fonts:    or(l.Fonts, fontsText),
+		Snip:     or(l.Snip, cozySnipText),
 	}
 }
 

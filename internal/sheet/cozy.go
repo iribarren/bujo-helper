@@ -464,9 +464,13 @@ func cozyScissors(pdf *pdfDoc, cx, cy, size float64, _ cozyTone, _ bool) {
 	pdf.DrawPath("D")
 }
 
-// cozySnipText is the snip hint at the foot of a Cozy print sheet, and on
-// the frame of a Cozy make page.
+// cozySnipText is the default snip hint at the foot of a Cozy print sheet
+// or page of cut-out cards (Labels.Snip, PageLabels.Snip).
 const cozySnipText = "snip along the dashes"
+
+// cozyTrimText is the default hint on the frame of a Cozy make page
+// (PageLabels.Trim).
+const cozyTrimText = "trim to your journal along the dashes"
 
 // cozySnip draws the snip hint centred in page's bottom margin: scissors
 // and text in muted Patrick Hand. It registers the font, and puts back the

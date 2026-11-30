@@ -64,13 +64,13 @@ func cozyPageOf(s PageSettings) PageSettings {
 var anyShownText = regexp.MustCompile(`(?:q (?:[0-9.]+ g|[0-9.]+ [0-9.]+ [0-9.]+ rg) )?BT ([0-9.-]+) ([0-9.-]+) Td (\((?:[^\\)]|\\.)*\)) Tj ET(?: Q)?`)
 
 // pageTexts returns the lines of text of stream, in order, whatever their
-// colour, leaving out the snip hint.
+// colour, leaving out the snip and trim hints.
 func pageTexts(stream string) []streamText {
 	var out []streamText
 	for _, m := range anyShownText.FindAllStringSubmatch(stream, -1) {
 		for _, t := range shownTexts("q 0 g BT " + m[1] + " " + m[2] + " Td " + m[3] + " Tj ET Q") {
 			t.Grey = ""
-			if t.Text != cozySnipText {
+			if t.Text != cozySnipText && t.Text != cozyTrimText {
 				out = append(out, t)
 			}
 		}
@@ -259,15 +259,15 @@ func TestCozyPageTitleOrnamentsAvoidTheTitle(t *testing.T) {
 	}
 }
 
-// snipWidth measures the snip hint's text as it is drawn.
-func snipWidth(t *testing.T) float64 {
+// snipWidth measures the snip hint text as it is drawn.
+func snipWidth(t *testing.T, text string) float64 {
 	t.Helper()
 	pdf := newPDF(A4)
 	if err := addLetteringFont(pdf, LetteringFont(cozyHandFont)); err != nil {
 		t.Fatal(err)
 	}
 	pdf.SetFont(cozyHandFont, "", cozySnipPt)
-	return pdf.GetStringWidth(cozySnipText)
+	return pdf.GetStringWidth(text)
 }
 
 // contentBox is where a page's content may go: within MinMargin margins.
@@ -275,41 +275,55 @@ func contentBox(page Page) Box {
 	return Box{X: MinMargin, Y: MinMargin, W: page.Width - 2*MinMargin, H: page.Height - 2*MinMargin}
 }
 
-// The page frame, the snip hint on its bottom edge and the ornaments on
+// The page frame, the trim hint on its bottom edge and the ornaments on
 // its edges stay on the page, in the margins, clear of the content and of
-// each other, on every paper.
+// each other, on every paper, with the English and the Spanish hint; the
+// English one leaves every edge ornament in place.
 func TestCozyPageFrameOrnamentsStayInTheMargins(t *testing.T) {
-	textW := snipWidth(t)
-	for _, kind := range cozyPageKinds {
-		look := cozyLooks[kind]
-		for _, paper := range Papers {
-			name := kind + " " + paper.ID
-			page := paper.Page
-			content := contentBox(page)
-			frame := cozyPageFrame(page)
-			if !boxInside(frame, Box{W: page.Width, H: page.Height}) || overlap(padded(content, cozyFrameWidth/2), Box{X: frame.X, Y: frame.Y, W: frame.W, H: 0}) {
-				t.Errorf("%s: frame %v leaves the page or meets the content", name, frame)
+	for _, hint := range []string{cozyTrimText, spanishTrim} {
+		textW := snipWidth(t, hint)
+		for _, kind := range cozyPageKinds {
+			look := cozyLooks[kind]
+			for _, paper := range Papers {
+				name := kind + " " + paper.ID + " " + hint
+				checkCozyPageFrame(t, name, paper.Page, look, textW, hint == cozyTrimText)
 			}
-			if !boxInside(padded(content, cozyFrameWidth), frame) {
-				t.Errorf("%s: frame %v does not hold the content %v", name, frame, content)
-			}
-			snip, ok := cozyFrameSnip(frame, textW)
-			if !ok {
-				t.Errorf("%s: no snip hint", name)
-			}
-			boxes := []Box{snip}
-			for _, o := range look.Edge(frame) {
-				boxes = append(boxes, o.box())
-			}
-			for i, b := range boxes {
-				if !boxInside(b, Box{W: page.Width, H: page.Height}) || overlap(b, content) {
-					t.Errorf("%s: ornament %v leaves the page or meets the content %v", name, b, content)
-				}
-				for _, o := range boxes[:i] {
-					if overlap(b, o) {
-						t.Errorf("%s: ornaments %v and %v overlap", name, b, o)
-					}
-				}
+		}
+	}
+}
+
+// checkCozyPageFrame checks the frame of page, the trim hint textW wide on
+// it and look's edge ornaments clear of the hint (all of them with
+// allEdges).
+func checkCozyPageFrame(t *testing.T, name string, page Page, look cozyPageLook, textW float64, allEdges bool) {
+	t.Helper()
+	content := contentBox(page)
+	frame := cozyPageFrame(page)
+	if !boxInside(frame, Box{W: page.Width, H: page.Height}) || overlap(padded(content, cozyFrameWidth/2), Box{X: frame.X, Y: frame.Y, W: frame.W, H: 0}) {
+		t.Errorf("%s: frame %v leaves the page or meets the content", name, frame)
+	}
+	if !boxInside(padded(content, cozyFrameWidth), frame) {
+		t.Errorf("%s: frame %v does not hold the content %v", name, frame, content)
+	}
+	snip, ok := cozyFrameSnip(frame, textW)
+	if !ok {
+		t.Errorf("%s: no snip hint", name)
+	}
+	boxes := []Box{snip}
+	edges := edgesClearOf(look.Edge(frame), snip)
+	if allEdges && len(edges) != len(look.Edge(frame)) {
+		t.Errorf("%s: %d of %d edge ornaments clear the hint", name, len(edges), len(look.Edge(frame)))
+	}
+	for _, o := range edges {
+		boxes = append(boxes, o.box())
+	}
+	for i, b := range boxes {
+		if !boxInside(b, Box{W: page.Width, H: page.Height}) || overlap(b, content) {
+			t.Errorf("%s: ornament %v leaves the page or meets the content %v", name, b, content)
+		}
+		for _, o := range boxes[:i] {
+			if overlap(b, o) {
+				t.Errorf("%s: ornaments %v and %v overlap", name, b, o)
 			}
 		}
 	}
@@ -895,7 +909,7 @@ func TestCozyPlantDressAvoidsTheContent(t *testing.T) {
 // page and clear of every card, for quote, recipe and plant cards of
 // every size on every paper.
 func TestCozyCardSnipClearsTheCards(t *testing.T) {
-	textW := snipWidth(t)
+	textW := max(snipWidth(t, cozySnipText), snipWidth(t, spanishSnip))
 	l, qm, tm := quoteMeasures(t, DefaultLetteringFont, false)
 	for _, paper := range Papers {
 		page := paper.Page
@@ -917,6 +931,87 @@ func TestCozyCardSnipClearsTheCards(t *testing.T) {
 		for _, c := range cards {
 			if overlap(snip, c) {
 				t.Errorf("%s: snip %v meets the card %v", paper.ID, snip, c)
+			}
+		}
+	}
+}
+
+// spanishSnip and spanishTrim are the Spanish hints the app prints.
+const (
+	spanishSnip = "recorta por la línea discontinua"
+	spanishTrim = "recorta a la medida de tu cuaderno por la línea discontinua"
+)
+
+// hintTexts returns the texts of the pages of pdf that are one of hints.
+func hintTexts(pdf []byte, hints ...string) []string {
+	var out []string
+	for _, s := range pageStreamList(pdf) {
+		for _, t := range colouredTexts(s) {
+			for _, h := range hints {
+				if t.Text == h {
+					out = append(out, t.Text)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// The Cozy hints come from the labels: a print sheet and a page of cards
+// print the snip hint, every other make page the trim hint on its frame,
+// in English by default and in the labels' words when given; Classic
+// prints neither.
+func TestCozyHintsFollowTheLabels(t *testing.T) {
+	all := []string{cozySnipText, cozyTrimText, spanishSnip, spanishTrim}
+	paths := creditFixtures(t)
+	for _, c := range []struct {
+		name   string
+		labels Labels
+		want   string
+	}{
+		{"default", Labels{}, cozySnipText},
+		{"spanish", Labels{Snip: " " + spanishSnip + " "}, spanishSnip},
+	} {
+		opts := Options{Format: cardsFormat, Labels: c.labels}
+		if got := hintTexts(render(t, paths, opts), all...); len(got) != 0 {
+			t.Errorf("classic cards %s: hints %q, want none", c.name, got)
+		}
+		got := hintTexts(render(t, paths, cozyOf(opts)), all...)
+		if len(got) == 0 {
+			t.Errorf("cozy cards %s: no hint", c.name)
+		}
+		for _, h := range got {
+			if h != c.want {
+				t.Errorf("cozy cards %s: hint %q, want %q", c.name, h, c.want)
+			}
+		}
+	}
+	month := `{"month":12,"year":2026}`
+	quotes := quotesJSON(someQuotes(), QuotesClassic, 6)
+	for _, c := range []struct {
+		name, kind, options string
+		labels              PageLabels
+		want                string
+	}{
+		{"calendar default", CalendarKind, month, PageLabels{}, cozyTrimText},
+		{"calendar spanish", CalendarKind, month, PageLabels{Snip: spanishSnip, Trim: spanishTrim}, spanishTrim},
+		{"quotes default", QuotesKind, quotes, PageLabels{}, cozySnipText},
+		{"quotes spanish", QuotesKind, quotes, PageLabels{Snip: spanishSnip, Trim: spanishTrim}, spanishSnip},
+	} {
+		for _, paper := range Papers {
+			s := PageSettings{Paper: paper.ID, Labels: c.labels}
+			name := c.name + " " + paper.ID
+			if got := hintTexts(renderPage(t, c.kind, s, c.options), all...); len(got) != 0 {
+				t.Errorf("classic %s: hints %q, want none", name, got)
+			}
+			got := hintTexts(renderPage(t, c.kind, cozyPageOf(s), c.options), all...)
+			if len(got) == 0 {
+				t.Errorf("cozy %s: no hint", name)
+			}
+			for _, h := range got {
+				if h != c.want {
+					t.Errorf("cozy %s: hint %q, want %q", name, h, c.want)
+				}
 			}
 		}
 	}

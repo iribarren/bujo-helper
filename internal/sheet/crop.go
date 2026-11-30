@@ -244,7 +244,7 @@ func buildCrops(pdf *pdfDoc, grid Grid, paths []string, crop CropMode, cut CutMo
 	for _, page := range parts {
 		pdf.AddPage()
 		if pdf.cozy() {
-			if err := cozySnip(pdf, grid.Page, cozySnipText); err != nil {
+			if err := cozySnip(pdf, grid.Page, pdf.snipHint()); err != nil {
 				return err
 			}
 		}

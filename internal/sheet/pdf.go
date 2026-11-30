@@ -86,6 +86,7 @@ func build(paths []string, opts Options) (*pdfDoc, error) {
 	// it. The credits pages ignore it.
 	pdf := newPDF(grid.Page)
 	pdf.style = normStyle(opts.Style)
+	pdf.snip = opts.labels().Snip
 	switch format.ID {
 	case cardsFormat:
 		err = buildCards(pdf, grid, paths, ratios, opts)
@@ -130,6 +131,10 @@ type pdfDoc struct {
 	*fpdf.Fpdf
 	style string     // StyleClassic or StyleCozy, normalised
 	font  fontChoice // the font last selected with SetFont
+	// snip and trim are the Cozy hints of the labels: snip at the foot of
+	// a sheet of cut-out pieces, trim on a make page's frame. Empty means
+	// the English default.
+	snip, trim string
 }
 
 // fontChoice is a font as SetFont selects it.
@@ -140,6 +145,13 @@ type fontChoice struct {
 
 // cozy reports whether the document prints in the Cozy style.
 func (d *pdfDoc) cozy() bool { return d.style == StyleCozy }
+
+// snipHint is the Cozy snip hint of the document's labels.
+func (d *pdfDoc) snipHint() string { return labelOr(d.snip, cozySnipText) }
+
+// trimHint is the Cozy hint on a make page's frame, of the document's
+// labels.
+func (d *pdfDoc) trimHint() string { return labelOr(d.trim, cozyTrimText) }
 
 // SetFont selects the font family in style at size points, as fpdf's
 // SetFont does, and remembers it once fpdf has selected it: a font fpdf
@@ -234,7 +246,7 @@ func drawCovers(pdf *pdfDoc, paths []string, pages [][]Box, images []printed, cu
 	for _, page := range pages {
 		pdf.AddPage()
 		if cozyBorder {
-			if err := cozySnip(pdf, pageOf(pdf), cozySnipText); err != nil {
+			if err := cozySnip(pdf, pageOf(pdf), pdf.snipHint()); err != nil {
 				return err
 			}
 		}
