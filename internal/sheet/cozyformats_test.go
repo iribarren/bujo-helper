@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"image/color"
+	"math"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -559,4 +561,127 @@ func TestSetFontRemembersOnlyASelectedFont(t *testing.T) {
 	if pdf.font != want {
 		t.Errorf("after a rejected font, font = %+v, want %+v", pdf.font, want)
 	}
+}
+
+// snipFormatCases are cozyFormatCases in every cover size a format or
+// crop takes, and covers in every cut mode.
+func snipFormatCases(t *testing.T) []cozyFormatCase {
+	t.Helper()
+	var cases []cozyFormatCase
+	for _, c := range cozyFormatCases() {
+		f, err := FormatByID(c.Opts.Format)
+		if err != nil {
+			t.Fatal(err)
+		}
+		crop, err := c.Opts.cropMode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !f.UsesSize || !crop.UsesSize {
+			cases = append(cases, c)
+			continue
+		}
+		for _, s := range Sizes {
+			opts := c.Opts
+			opts.Size = s.ID
+			cases = append(cases, cozyFormatCase{c.Name + " " + s.ID, opts})
+		}
+	}
+	for _, cut := range CutModes {
+		if cut.ID != DefaultCut {
+			cases = append(cases, cozyFormatCase{"cut " + cut.ID, Options{Cut: cut.ID}})
+		}
+	}
+	return cases
+}
+
+// Every Cozy print sheet with a cut line draws the snip hint, in English
+// or in the app's Spanish, once on each page: centred on the page, inside
+// its bottom margin and side margins, and clear of every cell of a full
+// page, on every paper. A sheet without a cut line draws none.
+func TestCozySnipHintFitsEveryPrintFormat(t *testing.T) {
+	hints := []struct {
+		name   string
+		labels Labels
+		text   string
+	}{
+		{"english", Labels{}, cozySnipText},
+		{"spanish", Labels{Snip: spanishSnip}, spanishSnip},
+	}
+	for _, paper := range []string{DefaultPaper, "letter", "a5"} {
+		for _, c := range snipFormatCases(t) {
+			for _, h := range hints {
+				t.Run(paper+" "+c.Name+" "+h.name, func(t *testing.T) {
+					opts := cozyOf(c.Opts)
+					opts.Paper = paper
+					opts.Labels = h.labels
+					per, err := opts.PerPage()
+					if err != nil {
+						t.Fatal(err)
+					}
+					streams := pageStreamList(render(t, coverFixtures(t, per+1), opts))
+					if !opts.cozySnips() {
+						if got := hintTexts(render(t, coverFixtures(t, 1), opts), cozySnipText, spanishSnip); len(got) != 0 {
+							t.Errorf("a sheet without a cut line draws hints %q", got)
+						}
+						return
+					}
+					page, cells := pageCells(t, opts)
+					lh := max(lineHeight(cozySnipPt), cozySnipIcon)
+					box := cozySnipBox(page.Width/2, page.Height-MinMargin/2, snipWidth(t, h.text))
+					wantX := (box.X + cozySnipIcon + cozySnipGap) * ptPerMM
+					wantY := (page.Height - baseline(box.Y+box.H/2-lineHeight(cozySnipPt)/2, cozySnipPt)) * ptPerMM
+					if box.H != lh {
+						t.Fatalf("snip box %v is not %v mm tall", box, lh)
+					}
+					if box.Y < page.Height-MinMargin-fitTolerance || box.Y+box.H > page.Height+fitTolerance {
+						t.Errorf("snip %v leaves the %v mm bottom margin of a %v mm page", box, MinMargin, page.Height)
+					}
+					if box.X < MinMargin-fitTolerance || box.X+box.W > page.Width-MinMargin+fitTolerance {
+						t.Errorf("snip %v is wider than the %v mm page less its margins", box, page.Width)
+					}
+					for _, cell := range cells {
+						if overlap(box, cell) {
+							t.Errorf("snip %v meets cell %v", box, cell)
+						}
+					}
+					if len(streams) < 2 {
+						t.Fatalf("%d pages, want 2", len(streams))
+					}
+					for i, s := range streams {
+						var drawn []streamText
+						for _, tx := range colouredTexts(s) {
+							if tx.Text == cozySnipText || tx.Text == spanishSnip {
+								drawn = append(drawn, tx)
+							}
+						}
+						if len(drawn) != 1 {
+							t.Fatalf("page %d: %d snip hints, want 1", i+1, len(drawn))
+						}
+						d := drawn[0]
+						if d.Text != h.text {
+							t.Errorf("page %d: hint %q, want %q", i+1, d.Text, h.text)
+						}
+						if d.Grey != textColourOp(muted) {
+							t.Errorf("page %d: hint in %q, want muted %q", i+1, d.Grey, textColourOp(muted))
+						}
+						x, y := parsePt(t, d.X), parsePt(t, d.Y)
+						if math.Abs(x-wantX) > 0.01 || math.Abs(y-wantY) > 0.01 {
+							t.Errorf("page %d: hint at %v %v pt, want %.2f %.2f (box %v)", i+1, x, y, wantX, wantY, box)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+// parsePt parses a coordinate as fpdf writes it.
+func parsePt(t *testing.T, s string) float64 {
+	t.Helper()
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
 }
