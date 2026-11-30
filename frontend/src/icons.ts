@@ -86,3 +86,100 @@ export function icon(name: IconName, size = 20): SVGSVGElement {
     }
     return svg;
 }
+
+// Sketches: small coloured drawings of what each print format prints, on a
+// 40 × 34 grid, from the design canvas (Print covers' format tiles), and the
+// empty gallery's doodle. Colours come from classes (style.css, .sketch
+// .f-* fills and .s-* strokes), so both themes style them.
+const SKETCHES = {
+    covers: '<rect class="f-peach" x="3" y="3" width="9" height="13" rx="1.5"/>'
+        + '<rect class="f-moss" x="15.5" y="3" width="9" height="13" rx="1.5"/>'
+        + '<rect class="f-sand" x="28" y="3" width="9" height="13" rx="1.5"/>'
+        + '<rect class="f-violet" x="3" y="18" width="9" height="13" rx="1.5"/>'
+        + '<rect class="f-sky" x="15.5" y="18" width="9" height="13" rx="1.5"/>'
+        + '<rect class="f-night" x="28" y="18" width="9" height="13" rx="1.5"/>',
+    cards: '<rect class="f-paper s-line" x="2" y="4" width="36" height="26" rx="3" stroke-width="1.5"/>'
+        + '<rect class="f-peach" x="6" y="8" width="10" height="15" rx="1"/>'
+        + '<path class="s-line" d="M20 10h14M20 15h14M20 20h10" stroke-width="1.5" stroke-linecap="round"/>'
+        + '<path class="f-star" d="M20 25.5l1 2 2-.3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2 .3z"/>',
+    spines: '<rect class="f-rose" x="4" y="4" width="6" height="26" rx="1"/>'
+        + '<rect class="f-moss" x="11" y="7" width="7" height="23" rx="1"/>'
+        + '<rect class="f-sand" x="19" y="3" width="5" height="27" rx="1"/>'
+        + '<rect class="f-violet" x="25" y="9" width="8" height="21" rx="1"/>'
+        + '<path class="s-ink" d="M2 31h36" stroke-width="1.5" stroke-linecap="round"/>',
+    stubs: '<path class="f-rose-soft s-rose" d="M3 9h34v5a3 3 0 0 0 0 6v5H3v-5a3 3 0 0 0 0-6z" stroke-width="1.5"/>'
+        + '<path class="s-rose" d="M27 10v14" stroke-width="1.5" stroke-dasharray="2 2"/>'
+        + '<rect class="f-navy" x="7" y="12" width="6" height="10" rx="1"/>',
+    fullpage: '<rect class="f-paper s-line" x="9" y="1" width="22" height="32" rx="2" stroke-width="1.5"/>'
+        + '<path class="s-rose" d="M13 6h14" stroke-width="2" stroke-linecap="round"/>'
+        + '<rect class="f-peach" x="12.5" y="10" width="4.5" height="7" rx=".8"/>'
+        + '<rect class="f-moss" x="17.75" y="10" width="4.5" height="7" rx=".8"/>'
+        + '<rect class="f-sand" x="23" y="10" width="4.5" height="7" rx=".8"/>'
+        + '<rect class="f-violet" x="12.5" y="19" width="4.5" height="7" rx=".8"/>'
+        + '<rect class="f-sky" x="17.75" y="19" width="4.5" height="7" rx=".8"/>',
+    checklist: '<rect class="s-ink" x="5" y="5" width="6" height="6" rx="1.5" stroke-width="1.5"/>'
+        + '<path class="s-sage" d="M6.5 8l1.3 1.3L10 6.8" stroke-width="1.6" stroke-linecap="round"/>'
+        + '<rect class="f-peach" x="13" y="4" width="4" height="7" rx=".8"/>'
+        + '<path class="s-line" d="M20 8h15" stroke-width="1.5" stroke-linecap="round"/>'
+        + '<rect class="s-ink" x="5" y="15" width="6" height="6" rx="1.5" stroke-width="1.5"/>'
+        + '<rect class="f-violet" x="13" y="14" width="4" height="7" rx=".8"/>'
+        + '<path class="s-line" d="M20 18h15" stroke-width="1.5" stroke-linecap="round"/>'
+        + '<rect class="s-ink" x="5" y="25" width="6" height="6" rx="1.5" stroke-width="1.5"/>'
+        + '<rect class="f-moss" x="13" y="24" width="4" height="7" rx=".8"/>'
+        + '<path class="s-line" d="M20 28h11" stroke-width="1.5" stroke-linecap="round"/>',
+    polaroid: '<g transform="rotate(-5 20 16)">'
+        + '<rect class="f-paper s-line" x="9" y="2" width="22" height="28" rx="1.5" stroke-width="1.5"/>'
+        + '<rect class="f-sky" x="12" y="5" width="16" height="16"/>'
+        + '<path class="s-plum" d="M14 26h10" stroke-width="1.5" stroke-linecap="round"/></g>',
+    // Any other format: a sheet with lines.
+    sheet: '<rect class="f-paper s-line" x="9" y="1" width="22" height="32" rx="2" stroke-width="1.5"/>'
+        + '<path class="s-line" d="M13 8h14M13 13h14M13 18h14M13 23h9" stroke-width="1.5" stroke-linecap="round"/>',
+} as const;
+
+// The empty gallery: three tilted covers, a dashed line and a star, on a
+// 120 × 96 grid.
+const EMPTY_DOODLE = '<rect class="f-rose-soft s-rose" x="22" y="14" width="34" height="50" rx="4" stroke-width="2" transform="rotate(-8 39 39)"/>'
+    + '<rect class="f-butter s-gold" x="48" y="10" width="34" height="50" rx="4" stroke-width="2"/>'
+    + '<rect class="f-sage-soft s-sage" x="74" y="16" width="34" height="50" rx="4" stroke-width="2" transform="rotate(7 91 41)"/>'
+    + '<path class="s-line" d="M30 82c20 6 48 6 68-2" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 5"/>'
+    + '<path class="f-star" d="M100 6l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>';
+
+export type SketchName = keyof typeof SKETCHES;
+
+export const SKETCH_NAMES = Object.keys(SKETCHES) as SketchName[];
+
+// drawing parses body into a new hidden SVG of the given grid and size,
+// with the class names given.
+function drawing(body: string, width: number, height: number, className: string): SVGSVGElement {
+    const parsed = new DOMParser().parseFromString(`<svg xmlns="${SVG_NS}">${body}</svg>`, 'image/svg+xml');
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    for (const [attribute, value] of [
+        ['width', String(width)],
+        ['height', String(height)],
+        ['viewBox', `0 0 ${width} ${height}`],
+        ['fill', 'none'],
+        ['aria-hidden', 'true'],
+        ['focusable', 'false'],
+    ]) {
+        svg.setAttribute(attribute, value);
+    }
+    svg.setAttribute('class', className);
+    for (const child of Array.from(parsed.documentElement.children)) {
+        svg.append(document.importNode(child, true));
+    }
+    return svg;
+}
+
+// sketch draws the sketch of the print format id, 40 × 34; a format
+// without one gets the plain sheet.
+export function sketch(id: string): SVGSVGElement {
+    const name: SketchName = Object.hasOwn(SKETCHES, id) ? id as SketchName : 'sheet';
+    const svg = drawing(SKETCHES[name], 40, 34, 'sketch');
+    svg.dataset.sketch = name;
+    return svg;
+}
+
+// emptyDoodle draws the empty gallery's doodle, 120 × 96.
+export function emptyDoodle(): SVGSVGElement {
+    return drawing(EMPTY_DOODLE, 120, 96, 'sketch doodle');
+}

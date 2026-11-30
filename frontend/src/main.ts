@@ -1073,6 +1073,7 @@ async function init() {
         mediaType: () => ui.mediaType.value,
         savedPrefs: startSettings?.print,
         view,
+        goToDownload: () => tabs.select('download', true),
     });
     pagesTab = initPages({
         // Where Print covers exports too.

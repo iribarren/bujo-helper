@@ -245,10 +245,21 @@
     --banner-bg: #fdf1ef;
     --banner-border: #f2b8b5;
     --track: #efe4d6;
-    /* The round check badge on gallery cards: its ring and tick, and its
-       fill when the card is not selected. */
-    --badge-ring: #ffffff;
-    --badge-off: rgba(61, 52, 69, 0.35);
+    /* The tick sticker of a gallery cover that is not picked. */
+    --badge-off: #d9cfc3;
+    /* The cover art of the format sketches and the empty gallery doodle
+       (icons.ts); the same in both themes but the darkest, which would
+       vanish at night. */
+    --art-peach: #e9a79c;
+    --art-moss: #5e7f6a;
+    --art-sand: #f2d7a2;
+    --art-violet: #7b6aa8;
+    --art-sky: #b8d4df;
+    --art-night: #2e2a3a;
+    --art-navy: #3f5e77;
+    --art-star: #e9c46a;
+    --art-line: #cdbfae;
+    --art-ink: #8a7d6c;
     /* The page placeholder in the Make pages preview, and its shadow. */
     --page: #ffffff;
     --page-shadow: rgba(120, 90, 60, 0.22);
@@ -332,7 +343,8 @@
     --banner-bg: #3e2730;
     --banner-border: #6e3e48;
     --track: #3a3344;
-    --badge-off: rgba(0, 0, 0, 0.5);
+    --badge-off: #574d64;
+    --art-night: #5a5070;
     --page: #ece5da;
     --page-shadow: rgba(0, 0, 0, 0.5);
     --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.25);
@@ -400,7 +412,8 @@
         --banner-bg: #3e2730;
         --banner-border: #6e3e48;
         --track: #3a3344;
-        --badge-off: rgba(0, 0, 0, 0.5);
+        --badge-off: #574d64;
+        --art-night: #5a5070;
         --page: #ece5da;
         --page-shadow: rgba(0, 0, 0, 0.5);
         --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.25);
@@ -2183,7 +2196,8 @@ textarea {
 /* --- print covers --- */
 
 #panel-print {
-    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    gap: 26px;
 }
 
 /* An option group (Covers, Layout, Page, Lettering). */
@@ -2205,12 +2219,241 @@ textarea {
     color: var(--text);
 }
 
-.print-options .row button {
-    flex: 1;
+/* Text for screen readers only, e.g. a caption the layout already shows. */
+.visually-hidden,
+#print-group-page > legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* The options sit on the panel itself, as in the canvas: no group boxes;
+   the legends read as captions (Covers from) or a heading (What do you
+   want to print?). */
+#panel-print .print-options {
+    gap: 22px;
+    padding: 0 6px 4px 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+
+#panel-print .print-options .group {
+    gap: 14px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+}
+
+#panel-print .print-options .group > legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+#print-group-layout > legend {
+    font: 600 18px/1.3 var(--font-display) !important;
+}
+
+#panel-print .print-options .field {
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+/* Crop to and Cards for, Cut mode and Credits page: two a row. */
+#print-group-layout,
+#print-group-page {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+}
+
+#print-group-layout > legend,
+#print-group-page > legend,
+#print-format-field,
+#print-size-field,
+#print-group-page > .field:has(#print-paper) {
+    grid-column: 1 / -1;
+}
+
+#print-group-page > .check-field {
+    align-self: end;
+    min-height: 44px;
+}
+
+#print-group-covers .row {
+    align-items: center;
+}
+
+/* Format: picture tiles, four a row, the chosen one butter. */
+.format-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.format-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: auto;
+    padding: 12px 6px 10px;
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+}
+
+.format-tile:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: var(--butter-border);
+}
+
+.format-tile[aria-checked="true"] {
+    border-color: var(--butter-ink);
+    background: var(--butter-soft);
+    box-shadow: 0 3px 0 var(--butter-border);
+}
+
+.format-tile .sketch {
+    flex: none;
+}
+
+/* Cover size: the name, then its height and count a page. */
+.size-switch .radio-button {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-height: 48px;
+    padding: 4px 6px;
+}
+
+.radio-detail {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+/* Sketch colours (icons.ts): the cover art hues are the same in both
+   themes; paper, rose, butter and sage follow the theme. */
+.sketch .f-peach { fill: var(--art-peach); }
+.sketch .f-moss { fill: var(--art-moss); }
+.sketch .f-sand { fill: var(--art-sand); }
+.sketch .f-violet { fill: var(--art-violet); }
+.sketch .f-sky { fill: var(--art-sky); }
+.sketch .f-night { fill: var(--art-night); }
+.sketch .f-navy { fill: var(--art-navy); }
+.sketch .f-star { fill: var(--art-star); }
+.sketch .f-paper { fill: var(--page); }
+.sketch .f-rose { fill: var(--accent); }
+.sketch .f-rose-soft { fill: var(--accent-soft); }
+.sketch .f-butter { fill: var(--butter-soft); }
+.sketch .f-sage-soft { fill: var(--sage-soft); }
+.sketch .s-line { stroke: var(--art-line); }
+.sketch .s-ink { stroke: var(--art-ink); }
+.sketch .s-rose { stroke: var(--accent); }
+.sketch .s-gold { stroke: var(--butter-ink); }
+.sketch .s-sage { stroke: var(--sage-ink); }
+.sketch .s-plum { stroke: var(--plum); }
+
+/* Lettering: a dashed paper card with the header in the chosen font. */
+#panel-print .print-options .lettering-card {
+    position: relative;
+    padding: 14px;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 16px;
+    background: var(--surface-soft);
+}
+
+.lettering-specimen {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* Change font, beside the Lettering caption. */
+.lettering-change {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    height: 34px;
+    padding: 0 12px;
+    font-size: 13px;
+}
+
+.lettering-sample {
+    margin: 0;
+    overflow: hidden;
+    font-size: 30px;
+    line-height: 1.15;
+    color: var(--plum);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lettering-meta {
+    margin: 0;
+    font-size: 12px;
 }
 
 .footer .row {
     margin-left: auto;
+}
+
+/* The toolbar: Pick covers | Preview, Select all, Clear, the count. */
+.print-covers {
+    gap: 16px;
+}
+
+.print-covers .toolbar > button {
+    height: 40px;
+    padding: 0 14px;
+}
+
+.view-switch .radio-button {
+    min-width: 96px;
+}
+
+.selection-pill {
+    margin-left: auto;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--butter-soft);
+    color: var(--butter-text);
+    font-size: 14px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+/* The pager takes the count's place at the end in Preview. */
+.selection-pill + .toolbar-end {
+    margin-left: 0;
+}
+
+/* A handwritten aside, e.g. how picking covers works. */
+.hand-hint {
+    margin: -6px 0 0;
+    font: 700 21px/1.2 var(--font-hand);
+    color: var(--plum);
 }
 
 .gallery,
@@ -2218,59 +2461,82 @@ textarea {
     flex: 1 1 auto;
     min-height: 160px;
     margin: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
 }
 
-/* Six cards a row, as in the design; the app starts maximised. */
+/* Six covers a row, as in the design; the app starts maximised. Room
+   around them for the tick stickers and the hover lift. */
 .gallery {
-    --gallery-gap: 10px;
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     align-content: start;
-    gap: var(--gallery-gap);
-    padding: 10px;
+    gap: 22px 18px;
+    padding: 12px 12px 8px 6px;
     list-style: none;
     overflow-y: auto;
 }
 
+/* No images: a doodle, what to do, and two ways out, on a taped card. */
 .gallery-empty {
-    padding: 12px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px 22px;
+    border: 1.5px solid var(--border-soft);
+    border-radius: 20px;
+    background: var(--surface-soft);
+    text-align: center;
+}
+
+.gallery-empty .washi {
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    margin-left: -44px;
+    width: 88px;
+    height: 22px;
+}
+
+.empty-title {
+    margin: 10px 0 0;
+    font: 600 20px/1.3 var(--font-display);
+}
+
+.empty-text {
+    max-width: 260px;
+    margin: 6px auto 0;
+    color: var(--ink-soft);
+    line-height: 1.5;
+}
+
+.empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 16px;
 }
 
 .card {
     position: relative;
     min-width: 0;
-    border: 2px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface);
 }
 
-.card:hover {
-    border-color: var(--accent);
-}
-
-.card:focus-within {
+/* The checkbox shows focus through a ring around the cover. */
+.card:focus-within .card-thumb {
     outline: 2px solid var(--accent);
-    outline-offset: 1px;
-}
-
-.card.selected {
-    border-color: var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
 }
 
 .card-label {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    padding: 6px;
+    display: block;
     cursor: pointer;
 }
 
-/* The checkbox is kept for the keyboard and screen readers; the round
-   badge on the thumbnail shows its state. */
+/* The checkbox is kept for the keyboard and screen readers; the tick
+   sticker on the cover shows its state. */
 .card-check {
     position: absolute;
     width: 1px;
@@ -2281,11 +2547,12 @@ textarea {
     clip-path: inset(50%);
 }
 
-/* The checkbox shows focus through the card outline. */
 .card-check:focus-visible {
     outline: none;
 }
 
+/* A 2:3 cover with a warm offset shadow that follows the image; it tilts
+   and lifts on hover. */
 .card-thumb {
     position: relative;
     display: flex;
@@ -2293,68 +2560,83 @@ textarea {
     justify-content: center;
     width: 100%;
     aspect-ratio: 2 / 3;
+    transition: transform 0.15s ease;
 }
 
-/* The check badge: a ring, filled with the accent and ticked when the
-   card is selected. Above the image, whose shadow filter paints it over
-   positioned content before it. */
-.card-thumb::before {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    top: 6px;
-    right: 6px;
-    width: 18px;
-    height: 18px;
-    border: 1.5px solid var(--badge-ring);
-    border-radius: 50%;
-    background: var(--badge-off);
-}
-
-.card-thumb::after {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    top: 10px;
-    right: 12.5px;
-    width: 5px;
-    height: 8px;
-    border: solid var(--badge-ring);
-    border-width: 0 1.8px 1.8px 0;
-    transform: rotate(45deg);
-    opacity: 0;
-}
-
-.card.selected .card-thumb::before {
-    background: var(--accent);
-}
-
-.card.selected .card-thumb::after {
-    opacity: 1;
+.card:hover .card-thumb {
+    transform: rotate(-1.5deg) translateY(-3px);
 }
 
 /* A fixed box (so lazy loading sees a real size) with the cover fitted
-   inside; the shadow follows the cover, not the box. */
+   inside. */
 .card-thumb img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: contain;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+    border-radius: 4px;
+    filter: drop-shadow(3px 3px 0 var(--dot));
 }
 
+/* The round tick sticker: soft grey until picked, then rose and ticked.
+   Above the image, whose filter paints it over positioned content before
+   it. */
+.card-tick {
+    position: absolute;
+    z-index: 1;
+    top: -8px;
+    right: -8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 3px solid var(--surface);
+    border-radius: 50%;
+    background: var(--badge-off);
+    color: transparent;
+}
+
+.card-tick .icon {
+    width: 14px;
+    height: 14px;
+    stroke-width: 3.2;
+}
+
+.card.selected .card-tick {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+/* The file name: for screen readers; the tooltip shows it. */
 .card-name {
-    width: 100%;
-    font-size: 12px;
-    text-align: center;
-    color: var(--muted);
+    position: absolute;
+    width: 1px;
+    height: 1px;
     overflow: hidden;
-    text-overflow: ellipsis;
+    clip-path: inset(50%);
     white-space: nowrap;
 }
 
-.card.selected .card-name {
-    color: var(--text);
+/* Save PDF, with the crop note or the last saved PDF before it. */
+.print-footer {
+    flex-wrap: wrap;
+    padding-top: 16px;
+    border-top: 1.5px dashed var(--dot);
+}
+
+.print-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 13px;
+}
+
+#export-pdf {
+    height: 52px;
+    padding: 0 24px;
+    font-size: 16px;
 }
 
 /* --- make pages --- */
@@ -3040,6 +3322,14 @@ textarea {
     .progress-bar {
         transition: none;
     }
+
+    .card-thumb {
+        transition: none;
+    }
+
+    .card:hover .card-thumb {
+        transform: none;
+    }
 }
 
 /* --- narrow windows --- */
@@ -3120,5 +3410,6 @@ textarea {
 
     .gallery {
         min-height: 320px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }

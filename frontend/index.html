@@ -151,29 +151,34 @@
     <div id="panel-print" class="panel split" role="tabpanel" aria-labelledby="tab-print" hidden>
     <section id="print-options" class="column side print-options">
         <fieldset id="print-group-covers" class="group">
-            <legend data-i18n="print.groupCovers">Covers</legend>
+            <legend data-i18n="print.groupCovers">Covers from</legend>
             <div class="field">
-                <label for="print-dir" data-i18n="print.coversFolder">Covers folder</label>
-                <input id="print-dir" type="text" readonly/>
+                <label for="print-dir" class="visually-hidden" data-i18n="print.coversFolder">Covers folder</label>
                 <div class="row">
-                    <button id="print-browse" type="button" data-i18n="download.browse">Browse…</button>
-                    <button id="print-refresh" type="button" data-i18n="print.refresh">Refresh</button>
+                    <div class="folder-field" data-icon="folder"><input id="print-dir" type="text" readonly/></div>
+                    <button id="print-browse" class="icon-button" type="button" data-icon="more" aria-label="Choose another folder"
+                            data-i18n-aria-label="print.browseTip" data-i18n-title="print.browseTip"></button>
+                    <button id="print-refresh" class="icon-button" type="button" data-icon="refresh" aria-label="Look for new images in the folder"
+                            data-i18n-aria-label="print.refreshTip" data-i18n-title="print.refreshTip"></button>
                 </div>
             </div>
         </fieldset>
 
         <fieldset id="print-group-layout" class="group">
-            <legend data-i18n="print.groupLayout">Layout</legend>
-            <label class="field">
-                <span data-i18n="print.format" data-info="print.formatTitle">Format</span>
-                <select id="print-format"
-                        data-i18n-title="print.formatTitle"></select>
-            </label>
-            <label id="print-size-field" class="field">
-                <span data-i18n="print.size" data-info="print.sizeTitle">Cover size</span>
-                <select id="print-size"
-                        data-i18n-title="print.sizeTitle"></select>
-            </label>
+            <legend data-i18n="print.groupLayout">What do you want to print?</legend>
+            <!-- Format: picture tiles (print.ts) that set the hidden select,
+                 which stays the value holder. -->
+            <div id="print-format-field" class="field format-field">
+                <div id="print-format-tiles" class="format-tiles" role="radiogroup" aria-label="Format"
+                     data-i18n-aria-label="print.format"></div>
+                <select id="print-format" hidden tabindex="-1" data-i18n-title="print.formatTitle"></select>
+            </div>
+            <!-- Cover size: a segmented control over the hidden select. -->
+            <div id="print-size-field" class="field">
+                <span id="print-size-label" data-i18n="print.size" data-info="print.sizeTitle">Cover size</span>
+                <div id="print-size-options" class="segmented size-switch" role="radiogroup" aria-labelledby="print-size-label"></div>
+                <select id="print-size" hidden tabindex="-1" data-i18n-title="print.sizeTitle"></select>
+            </div>
             <label id="print-crop-field" class="field">
                 <span data-i18n="print.crop" data-info="print.cropTitle">Crop to</span>
                 <select id="print-crop"
@@ -190,11 +195,11 @@
 
     <section class="column print-covers">
         <div class="toolbar">
-            <!-- Gallery | Preview: filled by print.ts. -->
+            <!-- Pick covers | Preview: filled by print.ts. -->
             <div id="print-view" class="segmented view-switch" role="radiogroup" aria-label="View"></div>
             <button id="select-all" type="button" data-i18n="print.selectAll">Select all</button>
-            <button id="select-none" type="button" data-i18n="print.selectNone">Select none</button>
-            <span id="selection" class="muted" aria-live="polite">0 selected · 0 pages</span>
+            <button id="select-none" type="button" data-i18n="print.selectNone">Clear</button>
+            <span id="selection" class="selection-pill" aria-live="polite">0 selected · 0 pages</span>
             <div id="print-pager" class="pager toolbar-end" hidden>
                 <button id="print-prev" class="pager-button" type="button" disabled aria-label="Previous page"
                         data-i18n-aria-label="preview.prev" data-i18n-title="preview.prev">‹</button>
@@ -203,20 +208,35 @@
                         data-i18n-aria-label="preview.next" data-i18n-title="preview.next">›</button>
             </div>
         </div>
+        <p id="print-hint" class="hand-hint" data-i18n="print.galleryHint" hidden>Click a cover to pick it. Hover to see its file name.</p>
 
         <ul id="gallery" class="gallery" aria-label="Covers in the folder" data-i18n-aria-label="print.gallery"></ul>
-        <p id="gallery-empty" class="gallery-empty muted" hidden></p>
+        <!-- No images: print.ts draws the doodle and fills the text (an
+             empty folder, or a listing that failed). -->
+        <div id="gallery-empty" class="gallery-empty" hidden>
+            <span class="washi washi-rose" aria-hidden="true"></span>
+            <p id="gallery-empty-title" class="empty-title"></p>
+            <p id="gallery-empty-text" class="empty-text"></p>
+            <div class="empty-actions">
+                <button id="go-download" class="primary" type="button" data-i18n="print.goToDownload">Go to Download</button>
+                <button id="empty-browse" type="button" data-i18n="print.chooseFolder">Choose folder</button>
+            </div>
+        </div>
         <!-- The live preview of the selected covers: preview.ts draws the page here. -->
         <div id="print-preview" class="page-well" hidden>
             <div id="print-sheet" class="page-sheet" aria-hidden="true"></div>
             <p id="print-preview-message" class="preview-message" role="status" hidden></p>
         </div>
 
-        <footer class="footer">
-            <span id="export-status" class="muted" aria-live="polite"></span>
+        <footer class="footer print-footer">
+            <div class="print-notes">
+                <span id="print-crop-note" class="muted" data-i18n="print.cropNote" hidden>Covers are centre-cropped to the same shape.</span>
+                <span id="export-status" class="muted" aria-live="polite"></span>
+            </div>
             <div class="row">
                 <button id="open-pdf" type="button" hidden data-i18n="print.openPdf">Open PDF</button>
-                <button id="export-pdf" class="primary" type="button" disabled data-i18n="print.exportPdf">Export PDF…</button>
+                <button id="export-pdf" class="primary" type="button" disabled data-icon="printer"
+                        data-i18n-title="print.savePdfTitle" data-shortcut="Ctrl+P"><span data-i18n="print.savePdf">Save PDF</span></button>
             </div>
         </footer>
     </section>

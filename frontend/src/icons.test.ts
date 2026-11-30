@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {ICON_NAMES, icon, isIconName, type IconName} from './icons';
+import {emptyDoodle, ICON_NAMES, icon, isIconName, SKETCH_NAMES, sketch, type IconName} from './icons';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -54,5 +54,39 @@ describe('icons', () => {
         expect(isIconName('no-such-icon')).toBe(false);
         expect(isIconName('toString')).toBe(false);
         expect(isIconName(undefined)).toBe(false);
+    });
+});
+
+describe('sketches', () => {
+    it('draw every print format, coloured by class, hidden and unfocusable', () => {
+        for (const id of ['covers', 'cards', 'spines', 'stubs', 'fullpage', 'checklist', 'polaroid']) {
+            const node = sketch(id);
+            expect(node.namespaceURI, id).toBe(SVG_NS);
+            expect(node.dataset.sketch, id).toBe(id);
+            expect(node.getAttribute('viewBox'), id).toBe('0 0 40 34');
+            expect(node.getAttribute('aria-hidden'), id).toBe('true');
+            expect(node.getAttribute('focusable'), id).toBe('false');
+            expect(node.classList.contains('sketch'), id).toBe(true);
+            const shapes = Array.from(node.querySelectorAll('rect, path'));
+            expect(shapes.length, id).toBeGreaterThan(0);
+            // No colour in the markup: the stylesheet gives it.
+            for (const shape of shapes) {
+                expect(shape.getAttribute('class'), id).toMatch(/\b[fs]-[a-z-]+/);
+                expect(shape.hasAttribute('fill') || shape.hasAttribute('stroke'), id).toBe(false);
+            }
+        }
+        expect(SKETCH_NAMES).toContain('sheet');
+    });
+
+    it('draw a plain sheet for a format without a sketch', () => {
+        expect(sketch('stickers').dataset.sketch).toBe('sheet');
+        expect(sketch('toString').dataset.sketch).toBe('sheet');
+    });
+
+    it('draw the empty gallery doodle', () => {
+        const node = emptyDoodle();
+        expect(node.getAttribute('viewBox')).toBe('0 0 120 96');
+        expect(node.getAttribute('aria-hidden')).toBe('true');
+        expect(node.querySelectorAll('rect')).toHaveLength(3);
     });
 });

@@ -6,17 +6,21 @@
 // checklist, a header and, for those and review cards, the lettering font
 // and Colour-in, and whether to end with a credits page for the
 // images that have a credit, and export them to a PDF on that paper (see
-// internal/sheet). The Gallery | Preview switch shows, instead of the
+// internal/sheet). The Pick covers | Preview switch shows, instead of the
 // gallery, a live preview of the PDF of the selected covers (preview.ts).
+// Format shows as picture tiles and Cover size as a segmented control, both
+// over hidden selects that hold the value (radioGroup.ts mirrorSelect).
 
 import {ChooseFolder, ExportPDF, ListCovers, OpenFile, PreviewPDF, PrintCropModes, PrintCutModes, PrintFormats, PrintPages, PrintPapers, PrintSizes, SavePrintPrefs} from '../wailsjs/go/main/App';
 import {main, settings, sheet} from '../wailsjs/go/models';
 import {fillShown, labelOptions, renderSharedFieldsets, syncFieldsets} from './fieldsets';
 import {getLang, has, label, onLangChange, pluralKey, t, tn, type MessageKey} from './i18n';
-import {letteringFonts} from './lettering';
+import {emptyDoodle, icon, sketch} from './icons';
+import {fontFamily, letteringFonts} from './lettering';
 import {prefsSaver, restoreSelect} from './prefs';
 import {initPreview} from './preview';
-import {initRadioGroup} from './radioGroup';
+import {initRadioGroup, mirrorSelect} from './radioGroup';
+import {showToast} from './toast';
 import type {View} from './view';
 
 export interface PrintDeps {
@@ -37,6 +41,9 @@ export interface PrintDeps {
     savedPrefs?: settings.PrintPrefs;
     // The list items shown at first (see applyView); every one when unset.
     view?: View;
+    // Shows the Download tab (the empty gallery's Go to Download); the
+    // button is hidden when unset.
+    goToDownload?: () => void;
 }
 
 export interface PrintSheet {
@@ -198,6 +205,22 @@ function sizeLabel(size: main.PrintSizeInfo, perPage?: number): string {
     return perPage ? t('print.perPage', {label: name, n: perPage}) : name;
 }
 
+// sizeDetail is the second line of a cover size in the segmented control:
+// its height in centimetres and, once known, how many fit on a page, e.g.
+// "5 cm · 25/page"; undefined when neither is known.
+export function sizeDetail(size: main.PrintSizeInfo, perPage?: number): string | undefined {
+    if (!size.coverHeight) return perPage ? t('print.sizePerPage', {n: perPage}) : undefined;
+    const height = new Intl.NumberFormat(getLang(), {maximumFractionDigits: 1}).format(size.coverHeight / 10);
+    return perPage ? t('print.sizeDetail', {height, n: perPage}) : t('print.sizeHeight', {height});
+}
+
+// formatTip describes a format on its tile: "print.formatTip.<format ID>",
+// or none for a format without one (the tile shows its name).
+function formatTip(id: string): string | undefined {
+    const key = `print.formatTip.${id}`;
+    return has(key) ? t(key) : undefined;
+}
+
 // coversFormat is the cover sheet as PrintFormats describes it (see
 // internal/sheet.Formats), the format offered when PrintFormats fails.
 const coversFormat = main.PrintFormatInfo.createFrom({
@@ -220,10 +243,12 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         openPdf: byId<HTMLButtonElement>('open-pdf'),
         exportPdf: byId<HTMLButtonElement>('export-pdf'),
         format: byId<HTMLSelectElement>('print-format'),
+        formatTiles: byId<HTMLDivElement>('print-format-tiles'),
         media: byId<HTMLSelectElement>('print-media'),
         mediaField: byId<HTMLLabelElement>('print-media-field'),
         size: byId<HTMLSelectElement>('print-size'),
-        sizeField: byId<HTMLLabelElement>('print-size-field'),
+        sizeOptions: byId<HTMLDivElement>('print-size-options'),
+        sizeField: byId<HTMLElement>('print-size-field'),
         crop: byId<HTMLSelectElement>('print-crop'),
         cropField: byId<HTMLLabelElement>('print-crop-field'),
         options: byId<HTMLElement>('print-options'),
@@ -231,9 +256,33 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         pager: byId<HTMLDivElement>('print-pager'),
         preview: byId<HTMLDivElement>('print-preview'),
         sheet: byId<HTMLDivElement>('print-sheet'),
+        hint: byId<HTMLParagraphElement>('print-hint'),
+        emptyTitle: byId<HTMLParagraphElement>('gallery-empty-title'),
+        emptyText: byId<HTMLParagraphElement>('gallery-empty-text'),
+        goDownload: byId<HTMLButtonElement>('go-download'),
+        emptyBrowse: byId<HTMLButtonElement>('empty-browse'),
+        cropNote: byId<HTMLSpanElement>('print-crop-note'),
     };
-    // Gallery | Preview; the preview renders only while it is shown.
+    // Pick covers | Preview; the preview renders only while it is shown.
     const viewGroup = initRadioGroup(ui.view, () => showView());
+    // Format as picture tiles: a sketch of each format and what it prints
+    // in its tooltip. Picking one sets the select, whose change listener
+    // below does the rest.
+    const formatTiles = mirrorSelect(ui.format, ui.formatTiles, (option) => ({
+        title: formatTip(option.value),
+        icon: sketch(option.value),
+    }), {radioClass: 'format-tile'});
+    // How many covers of each size fit on a page, for the size control's
+    // second line (see updateSizeLabels).
+    const sizeCounts = new Map<string, number | undefined>();
+    // Cover size as a segmented control: the size's name, then its height
+    // and per-page count. No tooltip: the caption's info dot explains it.
+    const sizeControl = mirrorSelect(ui.size, ui.sizeOptions, (option) => {
+        const size = sizes.find((s) => s.id === option.value);
+        if (!size) return {};
+        return {label: label('size', size.id, size.label), detail: sizeDetail(size, sizeCounts.get(size.id)), title: ''};
+    });
+    ui.empty.prepend(emptyDoodle());
     const preview = initPreview({
         sheet: ui.sheet,
         prev: byId<HTMLButtonElement>('print-prev'),
@@ -265,6 +314,7 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         },
         // The font may change the credits page's length; both are printed.
         onLetteringChange: () => {
+            updateLettering();
             updateSelection();
             saver.save();
         },
@@ -273,6 +323,29 @@ export function initPrint(deps: PrintDeps): PrintSheet {
     const cutSelect = shared.cut;
     const headerInput = shared.text;
     const creditsBox = shared.credits!;
+
+    // The Lettering card: the header (or the font's name) in the chosen
+    // font, its style group and Colour-in, and Change font, which opens the
+    // font picker; shown where the format prints lettering.
+    const lettering = (() => {
+        const specimen = el('div', 'lettering-specimen');
+        specimen.id = 'print-lettering-specimen';
+        const change = el('button', 'lettering-change', t('print.changeFont'));
+        change.type = 'button';
+        change.id = 'print-change-font';
+        change.dataset.i18n = 'print.changeFont';
+        change.addEventListener('click', () => {
+            if (shared.lettering.picker.button.getAttribute('aria-expanded') !== 'true') shared.lettering.picker.button.click();
+        });
+        const sample = el('p', 'lettering-sample');
+        sample.id = 'print-lettering-sample';
+        const meta = el('p', 'lettering-meta muted');
+        meta.id = 'print-lettering-meta';
+        specimen.append(change, sample, meta);
+        shared.letteringGroup.classList.add('lettering-card');
+        shared.letteringGroup.querySelector(':scope > legend')!.after(specimen);
+        return {specimen, change, sample, meta};
+    })();
 
     // The folder picked with Browse…; empty means "follow the output folder".
     let chosenDir = '';
@@ -493,10 +566,12 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         return viewGroup.value === 'preview';
     }
 
-    // showView shows the gallery (or its empty message) or the preview.
+    // showView shows the gallery and its hint (or the empty message) or
+    // the preview.
     function showView() {
         const on = previewing();
         ui.gallery.hidden = on || covers.length === 0;
+        ui.hint.hidden = ui.gallery.hidden;
         ui.empty.hidden = on || covers.length > 0;
         ui.preview.hidden = !on;
         ui.pager.hidden = !on;
@@ -560,7 +635,12 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         img.decoding = 'async';
         img.alt = '';
         img.src = cover.thumbUrl;
-        frame.append(img);
+        // The round tick sticker: rose and ticked once the cover is picked
+        // (style.css, .card.selected); the checkbox carries the state.
+        const tick = el('span', 'card-tick');
+        tick.setAttribute('aria-hidden', 'true');
+        tick.append(icon('check', 14));
+        frame.append(img, tick);
 
         label.append(check, frame, el('span', 'card-name', cover.name));
         item.append(label);
@@ -578,8 +658,21 @@ export function initPrint(deps: PrintDeps): PrintSheet {
             return card.item;
         }));
         ui.gallery.hidden = previewing() || covers.length === 0;
+        ui.hint.hidden = ui.gallery.hidden;
         ui.empty.hidden = previewing() || covers.length > 0;
         updateSelection();
+    }
+
+    // renderEmpty fills the empty gallery: for an empty folder, "No covers
+    // here yet", what to do and Go to Download; for a listing that failed
+    // (the banner says why), "No images to show". Choose folder shows in
+    // both.
+    function renderEmpty() {
+        const folder = emptyKey === 'print.emptyFolder';
+        ui.emptyTitle.textContent = t(emptyKey);
+        ui.emptyText.textContent = folder ? t('print.emptyFolderText') : '';
+        ui.emptyText.hidden = !folder;
+        ui.goDownload.hidden = !folder || !deps.goToDownload;
     }
 
     function showEmpty(key: MessageKey) {
@@ -587,7 +680,7 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         selected.clear();
         render();
         emptyKey = key;
-        ui.empty.textContent = t(key);
+        renderEmpty();
     }
 
     async function load() {
@@ -607,7 +700,7 @@ export function initPrint(deps: PrintDeps): PrintSheet {
             }
             render();
             emptyKey = 'print.emptyFolder';
-            ui.empty.textContent = t(emptyKey);
+            renderEmpty();
         } catch (err) {
             if (seq !== loadSeq) return;
             showEmpty('print.emptyError');
@@ -673,6 +766,13 @@ export function initPrint(deps: PrintDeps): PrintSheet {
             renderExportStatus();
             ui.status.title = saved;
             ui.openPdf.hidden = false;
+            showToast({
+                message: t('toast.pdfSaved'),
+                detail: t('toast.pdfDetail', exportParts(lastExport)),
+                tone: 'ok',
+                // This PDF, even once another one is saved.
+                actions: [{label: t('print.openPdf'), run: () => openPdfAt(saved)}],
+            });
         } catch (err) {
             ui.status.textContent = '';
             ui.status.title = '';
@@ -683,16 +783,21 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         }
     }
 
+    // exportParts are the words of a saved PDF's status and toast: its
+    // file name, e.g. "9 covers" and "1 page".
+    function exportParts(saved: NonNullable<typeof lastExport>) {
+        return {
+            file: saved.file,
+            items: tn(pluralKey('noun', saved.formatId, 'noun.item'), saved.items),
+            pages: tn('print.pages', saved.pages),
+        };
+    }
+
     // renderExportStatus shows the last saved PDF, e.g. "Saved x.pdf: 9
     // covers on 1 page", in the current language.
     function renderExportStatus() {
         if (!lastExport) return;
-        const {file, formatId, items, pages} = lastExport;
-        ui.status.textContent = t('print.saved', {
-            file,
-            items: tn(pluralKey('noun', formatId, 'noun.item'), items),
-            pages: tn('print.pages', pages),
-        });
+        ui.status.textContent = t('print.saved', exportParts(lastExport));
     }
 
     // updateSizeLabels shows how many covers, spines, polaroids or cropped
@@ -708,8 +813,28 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         for (const option of Array.from(ui.size.options)) {
             const size = sizes.find((s) => s.id === option.value);
             if (!size) continue;
-            option.textContent = sizeLabel(size, sizePerPageOf(paper, format, size.id, shape, crop));
+            const perPage = sizePerPageOf(paper, format, size.id, shape, crop);
+            sizeCounts.set(size.id, perPage);
+            option.textContent = sizeLabel(size, perPage);
         }
+        sizeControl.sync();
+    }
+
+    // updateLettering shows the Lettering card where the format prints
+    // lettering: the header (its example while empty) or, for a format
+    // without one, the font's name, in the chosen font; then the font's
+    // style group and whether it prints outlines.
+    function updateLettering() {
+        const format = currentFormat();
+        const picker = shared.lettering.picker;
+        lettering.specimen.hidden = !(format?.usesLettering ?? false);
+        lettering.change.disabled = picker.button.disabled;
+        const font = picker.current();
+        const name = font ? label('font', font.id, font.label) : '';
+        lettering.sample.textContent = format?.usesHeader ? headerInput.value.trim() || headerExample(format.id) : name;
+        lettering.sample.style.fontFamily = font ? fontFamily(font.id) : '';
+        const outlines = t(shared.lettering.colourIn.checked ? 'print.outlinesOn' : 'print.outlinesOff');
+        lettering.meta.textContent = [font ? label('fontGroup', font.group, font.group) : '', outlines].filter(Boolean).join(' · ');
     }
 
     // updateFormat shows the controls that apply to the chosen format and
@@ -734,6 +859,10 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         shared.showText(format?.usesHeader ?? false);
         shared.showLettering(format?.usesLettering ?? false);
         headerInput.placeholder = headerExample(ui.format.value);
+        // Only a crop mode cuts the covers to one shape.
+        ui.cropNote.hidden = !activeCrop(format, crop);
+        formatTiles.sync();
+        updateLettering();
         syncFieldsets(ui.options);
         updateSelection();
     }
@@ -810,11 +939,13 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         labelViews();
         preview.relabel();
         labelOptions(ui.format, 'format', formats);
+        formatTiles.sync();
         shared.relabel();
         labelOptions(ui.crop, 'crop', crops);
         labelMedia();
         headerInput.placeholder = headerExample(ui.format.value);
-        if (ui.empty.textContent) ui.empty.textContent = t(emptyKey);
+        updateLettering();
+        renderEmpty();
         if (exporting) ui.status.textContent = t('print.exporting');
         else renderExportStatus();
         updateSelection();
@@ -863,15 +994,17 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         saver.start();
     }
 
-    async function openPdf() {
+    async function openPdfAt(path: string) {
         try {
-            await OpenFile(lastPdf);
+            await OpenFile(path);
         } catch (err) {
             deps.showError(errorText(err));
         }
     }
 
     ui.browse.addEventListener('click', browse);
+    ui.emptyBrowse.addEventListener('click', browse);
+    ui.goDownload.addEventListener('click', () => deps.goToDownload?.());
     ui.refresh.addEventListener('click', () => {
         deps.hideError();
         load();
@@ -879,7 +1012,7 @@ export function initPrint(deps: PrintDeps): PrintSheet {
     ui.selectAll.addEventListener('click', () => selectAll(true));
     ui.selectNone.addEventListener('click', () => selectAll(false));
     ui.exportPdf.addEventListener('click', exportPdf);
-    ui.openPdf.addEventListener('click', openPdf);
+    ui.openPdf.addEventListener('click', () => openPdfAt(lastPdf));
     ui.format.addEventListener('change', () => {
         syncMedia();
         updateFormat();
@@ -907,7 +1040,10 @@ export function initPrint(deps: PrintDeps): PrintSheet {
     });
     // A header may change the page count; it is remembered once edited
     // (change), not on every keystroke.
-    headerInput.addEventListener('input', updateSelection);
+    headerInput.addEventListener('input', () => {
+        updateLettering();
+        updateSelection();
+    });
     headerInput.addEventListener('change', saver.save);
     // Credits pages follow the images when a selected image has a credit.
     creditsBox.addEventListener('change', () => {
@@ -916,6 +1052,7 @@ export function initPrint(deps: PrintDeps): PrintSheet {
     });
     onLangChange(relabel);
     labelViews();
+    renderEmpty();
     updateSelection();
     loadPresets();
 

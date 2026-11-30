@@ -296,9 +296,11 @@ describe('tooltips', () => {
     });
 
     it('put an info dot beside each hinted label of the markup', async () => {
-        for (const id of ['country', 'print-format', 'print-size', 'print-crop', 'print-media']) {
+        // Format has none: each tile has its own tooltip. Cover size is a
+        // segmented control over a hidden select, in a .field, not a label.
+        for (const id of ['country', 'print-size', 'print-crop', 'print-media']) {
             const control = el(id);
-            const dot = control.closest('label')?.querySelector<HTMLButtonElement>('.info-dot');
+            const dot = control.closest('.field')?.querySelector<HTMLButtonElement>('.info-dot');
             expect(dot, id).toBeTruthy();
             expect(dot?.title, id).toBe(control.title);
             expect(dot?.getAttribute('aria-label'), id).toMatch(/^About /);
@@ -1261,6 +1263,37 @@ describe('stop', () => {
         escape(close);
         expect(toast.element.isConnected).toBe(false);
         expect(Cancel).not.toHaveBeenCalled();
+    });
+});
+
+describe('print covers', () => {
+    afterEach(() => {
+        el('tab-download').click();
+    });
+
+    it('go to Download from the empty gallery', async () => {
+        vi.mocked(ListCovers).mockResolvedValueOnce([]);
+        el('tab-print').click();
+        await vi.waitFor(() => expect(el('gallery-empty').hidden).toBe(false));
+        el('go-download').click();
+        expect(el('tab-download').getAttribute('aria-selected')).toBe('true');
+        expect(el('panel-download').hidden).toBe(false);
+    });
+
+    it('draw the folder buttons as icon buttons with tooltips', async () => {
+        for (const [id, key] of [['print-browse', 'print.browseTip'], ['print-refresh', 'print.refreshTip']] as const) {
+            expect(el(id).querySelector('svg.icon'), id).not.toBeNull();
+            expect(el(id).title, id).toBe(en[key]);
+            expect(el(id).getAttribute('aria-label'), id).toBe(en[key]);
+        }
+        expect(el('export-pdf').querySelector('svg.icon')).not.toBeNull();
+        expect(el('export-pdf').title).toBe(en['print.savePdfTitle']);
+        await useLanguage('es');
+        expect(el('print-browse').title).toBe(es['print.browseTip']);
+        expect(el('export-pdf').textContent).toBe(es['print.savePdf']);
+        expect(el('go-download').textContent).toBe(es['print.goToDownload']);
+        expect(el('print-hint').textContent).toBe(es['print.galleryHint']);
+        await useLanguage('en');
     });
 });
 
