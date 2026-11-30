@@ -1654,5 +1654,16 @@ describe('Print covers look', () => {
             change.click();
             expect(el('print-font').getAttribute('aria-expanded')).toBe('true');
         });
+
+        it('does not open the font picker while it is disabled, even before Change font follows it', () => {
+            chooseFormat('checklist');
+            const change = el<HTMLButtonElement>('print-change-font');
+            // Change font follows the picker a microtask later; click in between.
+            el<HTMLButtonElement>('print-font').disabled = true;
+            expect(change.disabled).toBe(false);
+            change.click();
+            expect(el('print-font').getAttribute('aria-expanded')).not.toBe('true');
+            expect(el('print-font-list').hidden).toBe(true);
+        });
     });
 });

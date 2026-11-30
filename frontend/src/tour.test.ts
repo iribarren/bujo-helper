@@ -218,6 +218,69 @@ describe('quick tour', () => {
         expect(el('tour-card').style.top).not.toBe('');
     });
 
+    describe('card placement', () => {
+        // jsdom lays nothing out: stub the window, the card's size and the
+        // step's element. The spotlight pads 8 px, the card sits 14 px from
+        // it and keeps 16 px from the window's edges.
+        const original = {width: window.innerWidth, height: window.innerHeight};
+
+        function setWindow(width: number, height: number) {
+            Object.defineProperty(window, 'innerWidth', {value: width, configurable: true});
+            Object.defineProperty(window, 'innerHeight', {value: height, configurable: true});
+        }
+
+        function placeCard(rect: {x: number; y: number; width: number; height: number}, card = {width: 300, height: 200}) {
+            const node = el('tour-card');
+            Object.defineProperty(node, 'offsetWidth', {value: card.width, configurable: true});
+            Object.defineProperty(node, 'offsetHeight', {value: card.height, configurable: true});
+            document.querySelector<HTMLElement>(TOUR_STEPS[0].target)!.getBoundingClientRect = () => DOMRect.fromRect(rect);
+            tour.start();
+            return [node.style.left, node.style.top];
+        }
+
+        afterEach(() => setWindow(original.width, original.height));
+
+        it('goes below the element, centred on it, when it fits there', () => {
+            setWindow(1000, 800);
+            // Spotlight 92..158; 158 + 14 = 172. Centre 200 - 150 = 50.
+            expect(placeCard({x: 100, y: 100, width: 200, height: 50})).toEqual(['50px', '172px']);
+        });
+
+        it('goes above the element when there is no room below', () => {
+            setWindow(1000, 800);
+            // Below would end at 672 + 200 > 784; above: 592 - 14 - 200 = 378.
+            expect(placeCard({x: 100, y: 600, width: 200, height: 50})).toEqual(['50px', '378px']);
+        });
+
+        it('sits on the window\'s bottom when there is room neither below nor above', () => {
+            setWindow(1000, 400);
+            // Below ends at 272 + 200 > 384; above starts at -72 < 16.
+            expect(placeCard({x: 100, y: 150, width: 200, height: 100})).toEqual(['50px', '184px']);
+        });
+
+        it('keeps its top inside the window when the card is taller than the window', () => {
+            setWindow(1000, 400);
+            expect(placeCard({x: 100, y: 150, width: 200, height: 100}, {width: 300, height: 500})[1]).toBe('16px');
+        });
+
+        it('keeps 16 px from the left edge', () => {
+            setWindow(1000, 800);
+            // Centred would be 50 - 150 = -100.
+            expect(placeCard({x: 0, y: 100, width: 100, height: 50})[0]).toBe('16px');
+        });
+
+        it('keeps 16 px from the right edge', () => {
+            setWindow(1000, 800);
+            // Centred would be 800; the furthest is 1000 - 16 - 300 = 684.
+            expect(placeCard({x: 900, y: 100, width: 100, height: 50})[0]).toBe('684px');
+        });
+
+        it('starts at the left edge when the window is narrower than the card', () => {
+            setWindow(200, 800);
+            expect(placeCard({x: 50, y: 100, width: 100, height: 50})[0]).toBe('16px');
+        });
+    });
+
     it('speaks Spanish', () => {
         setLang('es');
         applyDom(document);

@@ -335,7 +335,11 @@ export function initPrint(deps: PrintDeps): PrintSheet {
         change.id = 'print-change-font';
         change.dataset.i18n = 'print.changeFont';
         change.addEventListener('click', () => {
-            if (shared.lettering.picker.button.getAttribute('aria-expanded') !== 'true') shared.lettering.picker.button.click();
+            const button = shared.lettering.picker.button;
+            // Change font follows the picker's disabled state a microtask
+            // late (see below), so check the picker itself.
+            if (button.disabled || button.getAttribute('aria-expanded') === 'true') return;
+            button.click();
         });
         const sample = el('p', 'lettering-sample');
         sample.id = 'print-lettering-sample';

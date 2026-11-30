@@ -140,6 +140,11 @@ Bullet journallers like cutesy stationery aesthetics; the current UI is a neutra
     - `wails build -tags webkit2_41`: built `build/bin/bujo-helper` (17.4 MB); binding modes reset to 644, `git diff --summary` empty, tree clean (build output ignored).
   - Authored lines: ~37 test, ~107 README, ~34 ROADMAP.
 
+- T7 review follow-ups done (delegated writer), one commit `fix(ui): Change font guard and tour placement tests (T7 review follow-ups)`.
+  - R3-change-font-observer-async-lag: Change font's click now returns when the picker button is disabled (or already open) instead of relying on the MutationObserver. Test print.test › does not open the font picker while it is disabled, even before Change font follows it. Not RED: passed on the first run, because `HTMLElement.click()` on a disabled button is a no-op (HTML spec, jsdom too); the guard makes the intent explicit rather than fixing an observable bug.
+  - R3-tour-card-placement-fallbacks-untested: tour.test › card placement (7 tests: below, above, bottom fallback, taller-than-window top clamp, left clamp, right clamp, window narrower than the card) with a stubbed window, card size and target rect. Characterization, no bug, tour.ts unchanged. Mutation-checked: disabling the above branch and dropping the right edge margin fail 2 tests.
+  - Check: `cd frontend && npm test`: tsc ok, 25 files / 853 tests passed (845 + 8).
+
 ## Remaining limitations
 - Go's `ErrNotCSV` ("not a .csv file") is English only; the UI checks the extension first with a translated message.
 - Print covers' pager is still the 28 px `.pager-button` (Make pages: 44 px icon buttons).
