@@ -126,7 +126,8 @@ Bullet journallers like cutesy stationery aesthetics; the current UI is a neutra
   - Next reviewed boundary: `1058e00`.
   - T5 `4e25193..f13102f`: approved and acknowledged. Advisories (R3-lettering-change-disabled-snapshot, R3-lettering-meta-colourin-untested) fixed in T7 `074b787`.
   - T6 `f13102f..80a8133`: approved and acknowledged. Advisory R3-toast-unknown-pages-branch fixed in T8 `9fdd089`.
-  - T7 `80a8133..074b787`: pending (parent).
+  - T7 `80a8133..074b787` (medium, 23 files, 1703 lines; spot check 843/843): approved and acknowledged. Advisories R3-change-font-observer-async-lag and R3-tour-card-placement-fallbacks-untested handled in `7d7e35d`.
+  - T8 + follow-up `074b787..7d7e35d`: assessed medium, `review_due: false` (`under_budget`); stays pending in the slice. Parent spot check: vitest 853/853.
 
 - T8 done (delegated writer), three commits before this one.
   1. Follow-up `9fdd089` (`test(pages): toast only the file name when the page count is unknown`). R3-toast-unknown-pages-branch (pages.ts `exportPage`, `pages === undefined` branch): pages.test › Make pages look › toasts only the file name when saved before the preview counts the pages (a pending PreviewPage for the new paper; toast detail exactly `dotgrid_A4.pdf`, status `Saved dotgrid_A4.pdf`), › …after the preview failed (rejected PreviewPage; detail `dotgrid_B5.pdf`, no export error). Not RED: passing guards on the first run (no bug, pages.ts unchanged). Mutation-checked: always formatting `toast.pageDetail` with `pages ?? 0` fails both.
@@ -156,4 +157,4 @@ Bullet journallers like cutesy stationery aesthetics; the current UI is a neutra
 - Year field (monthYearField.ts) has its title tooltip but no info dot; `download.browse` key unused but kept.
 
 ## Next step
-User GUI check of `build/bin/bujo-helper`, then local `--no-ff` merge to main (user decision). Add the merge hash to ROADMAP item 42 at merge. T7 review (`80a8133..074b787`) run by the parent: pending.
+User GUI check of `build/bin/bujo-helper`, then local `--no-ff` merge to main (user decision). Add the merge hash to ROADMAP item 42 at merge. Unreviewed slice `074b787..HEAD` is under the review budget (tests + docs + small guard).
