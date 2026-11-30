@@ -9,9 +9,10 @@ Book covers, movie posters, TV series posters, album covers, podcast artwork, ga
 
 ## Features
 
-- Batch input: one `Title, Author` (books), `Title, Year` (movies, TV series, games, anime and manga, board games), `Album, Artist` (albums), `Podcast, Host` (podcasts), `Title, Artist` (artworks), `Place, Country` (places), a plant or animal `Name` (nature) or `Product, Brand` or a barcode (products) per line, or import a CSV file (the import replaces the list).
-- Live progress: each item shows pending, saved (with file name and source), failed (with the reason) or cancelled.
-- Cancel at any time. Items that have not finished are reported as cancelled.
+- Batch input: one `Title, Author` (books), `Title, Year` (movies, TV series, games, anime and manga, board games), `Album, Artist` (albums), `Podcast, Host` (podcasts), `Title, Artist` (artworks), `Place, Country` (places), a plant or animal `Name` (nature) or `Product, Brand` or a barcode (products) per line, or import a CSV file, or drop a `.csv` file on the list (both replace the list). **Try an example** fills the list with sample items of the chosen media type, and the **Sample CSV file** link saves an example file to edit in a spreadsheet.
+- Live progress: each item gets a card with a sticker (Searching, Saved, No match, Failed or Stopped), a thumbnail of the saved cover, and where it came from or why it failed.
+- **Stop** at any time, or press **Esc**. Saved covers stay; items that have not finished are reported as stopped.
+- **Try again** on an item that found no match searches every source again for just that item.
 - Fallback across sources: if one source has no match or no usable image, the next one is tried.
 - Rate limits are respected: when a source answers "too many requests", the app waits as long as the source asks (or backs off) and retries. All downloads pause for that source, and the wait is shown in the app.
 - Placeholder images, error pages and non-images are rejected, so you never get a blank "no cover" file.
@@ -23,13 +24,16 @@ Book covers, movie posters, TV series posters, album covers, podcast artwork, ga
 - Food and drink product pictures (tea, coffee, wine, beer, snacks) from Open Food Facts, by name and brand or by barcode, each saved with a credit file, see [Products](#products).
 - Board game box art from BoardGameGeek, each saved with a credit file, see [Board games](#board-games).
 - Store country selection (default `es`; for example `us`, `gb`, `de`). Covers of that country's editions are preferred, see [Local editions](#local-editions).
-- **Open folder** shows the results in the system file manager.
-- **Print sheet**: select downloaded covers and export them as an A4 PDF ready to cut out, with covers 2.5, 5 or 8 cm tall (81, 25 or 9 per page), with a grey cut border or a 1 mm bleed and crop marks for print-then-cut, with your own photos centre-cropped to standard print shapes (instant mini, square, 2 × 6 in photo strips or wallet), as review cards with a date, stars and lines to fill in, as book spines for a bookshelf tracker, as movie ticket stubs, as a full page of covers under a header such as "Books of 2026", sized to fit and ready to glue in, as a checklist (TBR list or watchlist) with a checkbox, thumbnail, title and creator per row, or as polaroid frames with the title as a caption. A live preview shows the PDF before you export it. See [Print sheet](#print-sheet).
+- When a download ends, a toast says how many covers were saved (and how many had no match), with **Open folder** to show them in the system file manager.
+- **Print sheet**: select downloaded covers and export them as an A4 PDF ready to cut out, with covers 2.5, 5 or 8 cm tall (81, 25 or 9 per page), with a grey cut border or a 1 mm bleed and crop marks for print-then-cut, with your own photos centre-cropped to standard print shapes (instant mini, square, 2 × 6 in photo strips or wallet), as review cards with a date, stars and lines to fill in, as book spines for a bookshelf tracker, as movie ticket stubs, as a full page of covers under a header such as "Books of 2026", sized to fit and ready to glue in, as a checklist (TBR list or watchlist) with a checkbox, thumbnail, title and creator per row, or as polaroid frames with the title as a caption. A live preview shows the PDF before you save it; **Save PDF** (or **Ctrl+P**) saves it. See [Print sheet](#print-sheet).
+- **Make pages**: printables that need no downloaded images: dot grid, moon calendar, month calendar, habit tracker, quote cards, visited map, recipe cards, kitchen conversions and plant care cards. Each kind says what it is for, with a live preview and **Save PDF** (or **Ctrl+P**). See [Generated pages](#generated-pages).
 - **Lettering**: headers and titles print in one of ten bundled lettering fonts (brush and monoline script, handwritten, bubble display, hollow), optionally as outlines to colour in by hand. See [Lettering](#lettering).
-- Light and dark themes: they follow the system setting, or pick one in **Settings**, see [Theme and sections shown](#theme-and-sections-shown).
+- A cosy "washi & ink" look: a dotted paper background, washi-tape strips, stickers, and rounded, handwriting-friendly fonts (Fredoka, Nunito and Caveat) bundled with the app, so nothing is loaded from the internet. It comes in a light (paper) and a night theme, which follow the system setting, or pick one in **Settings**, see [Theme and sections shown](#theme-and-sections-shown).
+- Tips everywhere: hover a button, or focus it with the keyboard, to see what it does and its shortcut. A small **?** beside a label explains that option.
+- **Quick tour**: the **?** button in the header walks you through the app in seven steps. It also opens once on its own, see [Quick tour](#quick-tour).
 - Hide what you don't use: choose in **Settings** which sections, media types, print formats, papers and page kinds the app shows.
 - English and Spanish interface. It follows the system language and can be changed in **Settings**, see [Language](#language).
-- Keyboard shortcut: **Ctrl+Enter** starts the download.
+- Keyboard shortcuts: **Ctrl+Enter** starts the download, **Esc** stops it, and **Ctrl+P** saves the PDF on **Print covers** and **Make pages** (**Cmd** instead of Ctrl on a Mac), see [Keyboard shortcuts](#keyboard-shortcuts).
 - A `covers` command-line tool that uses the same core.
 
 ## Download
@@ -371,36 +375,62 @@ Any other country only selects the store, with no edition preference. To add a c
 - UTF-8 (with or without BOM) and Windows-1252 (the Excel default on Windows) are both accepted.
 - Quote titles that contain the delimiter: `"Guns, Germs, and Steel",Jared Diamond`.
 
-See [`sample_books.csv`](sample_books.csv) for an example. In the app, the **Sample CSV** link next to **Import CSV…** saves an example file for the selected media type (books, movies, TV series, albums, games, anime, manga, artworks, places, nature, products, board games or podcasts).
+See [`sample_books.csv`](sample_books.csv) for an example. In the app, the **Sample CSV file** link under the list saves an example file for the selected media type (books, movies, TV series, albums, games, anime, manga, artworks, places, nature, products, board games or podcasts). Besides **Import CSV…**, you can drop a `.csv` file on the list to import it; other files are refused.
 
 In the text box, a line is split on its **last** comma, so `Guns, Germs, and Steel, Jared Diamond` works without quotes. Blank lines and lines starting with `#` are ignored.
 
 ## Using the app
 
-1. Choose the media type, such as **Books**, **Movies**, **TV series**, **Albums**, **Podcasts** or **Games**. For movies and TV series, optionally add a TMDB API key in **Settings** for the best posters; for games, add IGDB credentials for box art beyond PC games; for nature, a BHL API key adds plates when Commons has none. The line under the media type buttons lists the sources tried for that type, in order (for books: Apple Books, Open Library, Amazon).
-2. Type or paste items, one per line, or click **Import CSV…**.
-3. Check the output folder (default: `~/Pictures/Covers`, or `%USERPROFILE%\Pictures\Covers` on Windows), and change it with **Browse…** if needed.
-4. Optionally change the two-letter store country (default `es`, which prefers Spanish editions).
-5. Click **Download covers** or press **Ctrl+Enter**.
-6. When items finish, click **Open folder** to see the images, or **Print these covers** to switch to the [print sheet](#print-sheet) tab on the folder the covers were saved to, even if you chose another folder there before.
+The **Download** tab has three numbered steps on the left and **Your haul**, the results, on the right.
+
+1. Under **What are you collecting?**, choose the media type, such as **Books**, **Movies**, **TV series**, **Albums**, **Podcasts** or **Games**. For movies and TV series, optionally add a TMDB API key in **Settings** for the best posters; for games, add IGDB credentials for box art beyond PC games; for nature, a BHL API key adds plates when Commons has none. The line under the media types lists the sources tried for that type, in order (for books: Apple Books, Open Library, Amazon).
+2. Under **Write your list**, type or paste items, one per line (the hint under the list shows the format, such as **Title, Author**), click **Import CSV…**, or drop a `.csv` file on the list. An import replaces the list. **Try an example** fills the list with sample items of the chosen type; when the list had text, the toast that appears has **Undo** to bring it back (as long as you have not changed the example).
+3. Under **Where should they go?**, check the folder (default: `~/Pictures/Covers`, or `%USERPROFILE%\Pictures\Covers` on Windows), and change it with **Change…** if needed.
+4. Optionally change the two-letter **Edition country** (default `es`, which prefers Spanish editions).
+5. Click **Download N covers** (the button counts the items in the list) or press **Ctrl+Enter**.
+6. **Your haul** shows a progress bar, "N of M done" and a card per item: a sticker (Searching, Saved, No match, Failed or Stopped), a thumbnail once the cover is saved, and its creator and source, or the reason it failed. Click **Stop** (or press **Esc**) to stop after the current cover; saved covers stay. An item that found no match gets **Try again**, which searches every source again for just that item.
+7. When the download ends, a toast says how many covers were saved and where, and how many had no match or were not searched, with **Open folder** when at least one was saved. Below the results, click **Open folder** to see the images, or **Print these covers** to switch to the [print sheet](#print-sheet) tab on the folder the covers were saved to, even if you chose another folder there before.
+
+## Quick tour
+
+The **?** button in the header starts a short tour: seven steps that point at the media types, the list, the folder, the Download button, the **Print covers** and **Make pages** tabs and **Settings**, each with a short explanation. It starts on the Download tab, and leaves out a step whose part of the app is hidden (see [Theme and sections shown](#theme-and-sections-shown)). Move with **Next** and **Back** (or **←** and **→**); **Tab** moves between the tour's buttons; **Skip tour**, **Let's go!** on the last step, or **Esc** ends it.
+
+The tour also opens on its own, once, while the settings file says it has not been seen:
+
+- On the first run on a computer, when **Settings** (which opens first on a first run) is closed.
+- On the first start after updating from a version without the tour, since older settings files do not have the flag.
+
+Ending it, by finishing or skipping it, saves `"tourSeen": true` in the settings file (see [TMDB API key](#tmdb-api-key) for where it lives), so it does not open on its own again; the **?** button always works. If that save fails, the tour opens again at the next start. If the settings file cannot be read, it does not open on its own.
+
+## Keyboard shortcuts
+
+| Keys | Where | What it does |
+|------|-------|--------------|
+| **Ctrl+Enter** | Download | Starts the download |
+| **Esc** | Download, while downloading | Stops the download (or a **Try again** search) after the current cover |
+| **Ctrl+P** | Print covers, Make pages | Saves the PDF, like **Save PDF**, instead of opening a print dialog |
+| **←** **→** | Quick tour | Previous and next step |
+| **Esc** | Quick tour, Settings, a focused toast | Closes it |
+
+On a Mac, use **Cmd** instead of Ctrl. **Ctrl+Enter**, **Ctrl+P** and **Esc** (stop) do nothing while **Settings** or the quick tour is open. A button with a shortcut shows its keys in its tooltip.
 
 ## Print sheet
 
-The **Print sheet** tab turns downloaded covers into a PDF to cut out, for example for a bullet journal, on A4, US Letter, A5 or B5 paper: a sheet of small covers (or of photos [cropped](#crop-to) to standard print shapes), [review cards](#review-cards), [spines](#spines), [ticket stubs](#ticket-stubs), a [full page](#full-page) of covers under a header, with nothing to cut, a [checklist](#checklist) to tick off as you read or watch, or [polaroids](#polaroid) with the title as a caption.
+The **Print covers** tab turns downloaded covers into a PDF to cut out, for example for a bullet journal, on A4, US Letter, A5 or B5 paper: a sheet of small covers (or of photos [cropped](#crop-to) to standard print shapes), [review cards](#review-cards), [spines](#spines), [ticket stubs](#ticket-stubs), a [full page](#full-page) of covers under a header, with nothing to cut, a [checklist](#checklist) to tick off as you read or watch, or [polaroids](#polaroid) with the title as a caption.
 
-1. The folder defaults to the download output folder and follows it until you pick another one with **Browse…**. The covers load when the tab opens; **Refresh** reloads them.
-2. Pick a **Format**: **Cover sheet** (the default), **Review cards**, **Spines**, **Ticket stubs**, **Full page**, **Checklist** or **Polaroid**. For review cards, pick what they are **Cards for** (Books, Movies, TV series or Albums); it follows the Download tab's media type until you change it here. For a full page or a checklist, type a **Header** under **Lettering** (for example "Books of 2026" or "TBR 2026"), or leave it empty; for the other formats, Lettering says the format prints no header. For a full page, a checklist or review cards, Lettering also has the **Font** and **Colour-in** controls (see [Lettering](#lettering)).
-3. Pick a **Paper** (buttons side by side): **A4** (the default), **US Letter**, **A5** or **B5** (176 × 250 mm, the size of many bullet journal notebooks). Each **Cover size** option shows how many covers (or spines, or polaroids) fit on that paper. On a cover sheet it follows the selection: when every selected image is square (albums), how many square covers fit; when every one gets a wide cell at that size (landscape artworks), how many images of the selection's middle shape fit, which is exact when they all share one shape; otherwise, and for mixed shapes, how many 2:3 covers fit.
+1. The folder defaults to the download output folder and follows it until you pick another one with the **Choose another folder** button beside it. The covers load when the tab opens; the **Look for new images in the folder** button reloads them. A folder with no images shows **No covers here yet**, with **Go to Download** and **Choose folder**; a folder that cannot be read shows **No images to show**.
+2. Pick a **Format** from the tiles, each with a small sketch of its layout and a tooltip that says what it is for: **Cover sheet** (the default), **Review cards**, **Spines**, **Ticket stubs**, **Full page**, **Checklist** or **Polaroid**. For review cards, pick what they are **Cards for** (Books, Movies, TV series or Albums); it follows the Download tab's media type until you change it here. For a full page or a checklist, type a **Header** under **Lettering** (for example "Books of 2026" or "TBR 2026"), or leave it empty; for the other formats, Lettering says the format prints no header. For a full page, a checklist or review cards, Lettering also has the **Font** and **Colour-in** controls (see [Lettering](#lettering)).
+3. Pick a **Paper** (buttons side by side): **A4** (the default), **US Letter**, **A5** or **B5** (176 × 250 mm, the size of many bullet journal notebooks). Each **Cover size** option shows the cover height and how many covers (or spines, or polaroids) fit on that paper, for example "5 cm · 25/page". On a cover sheet it follows the selection: when every selected image is square (albums), how many square covers fit; when every one gets a wide cell at that size (landscape artworks), how many images of the selection's middle shape fit, which is exact when they all share one shape; otherwise, and for mixed shapes, how many 2:3 covers fit.
 4. Pick a **Cover size**: **Mini**, **Standard** (the default) or **Large**. It applies to the cover sheet, spines and polaroids, so it is disabled for review cards, ticket stubs, full pages and checklists. On a cover sheet it is hidden for the crop modes with a fixed size (Instant mini, Photo strip and Wallet).
 5. For a cover sheet, pick what to **Crop to**: **None** (the default, whole images), **Instant mini**, **Square**, **Photo strip (3 frames)**, **Photo strip (4 frames)** or **Wallet** (see [Crop to](#crop-to)), and a **Cut mode**: **Border** (the default), **Bleed + crop marks** or **None** (see [Cut mode](#cut-mode)). The cut mode never changes how many covers fit on a page; it is hidden for Instant mini and photo strips, which always keep their frame border.
 6. Leave **Credits page** checked (the default) to end the PDF with the author and licence of every selected image that has a credit file, in every format (see [Credits page](#credits-page)). Uncheck it to print the images only.
-7. Click covers (or focus one and press Space or Enter) to select them. **Select all** and **Select none** help with large folders. The toolbar shows how many covers are selected and how many pages they need with the chosen format, paper and size (and, for a checklist, header), including any credits pages. The page count is exact: it reads the size of each selected image, since square and landscape covers take more room on a cover sheet (an image that cannot be read counts as a 2:3 cover).
-8. To see the PDF before saving it, switch the right-hand pane from **Gallery** to **Preview** (the switch is at the start of the toolbar; arrow keys move between the two). It shows the PDF of the selected covers with the current options, one page at a time with **‹** and **›** and "Page X of N", and updates about 300 ms after the last change to the selection or an option. It is the same PDF **Export PDF…** writes. Nothing is rendered while the gallery is shown.
-9. Click **Export PDF…**, choose where to save (the suggested name gives the format, paper, cover size and any cut mode other than Border, for example `covers_A4_Standard.pdf`, `covers_Letter_Mini.pdf`, `covers_A4_Standard_bleed.pdf`, `covers_A4_instax.pdf`, `covers_A4_Large_square.pdf`, `spines_A4_Standard.pdf`, `polaroid_A4_Standard.pdf` or, for review cards, ticket stubs, full pages and checklists, `cards_A4.pdf`, `stubs_A4.pdf`, `fullpage_A4.pdf` and `checklist_A4.pdf`), then **Open PDF** to view it.
+7. Click covers (or focus one and press Space or Enter) to select them; a tick marks each selected cover. **Select all** and **Clear** help with large folders. The toolbar shows how many covers are selected and how many pages they need with the chosen format, paper and size (and, for a checklist, header), including any credits pages. The page count is exact: it reads the size of each selected image, since square and landscape covers take more room on a cover sheet (an image that cannot be read counts as a 2:3 cover).
+8. To see the PDF before saving it, switch the right-hand pane from **Pick covers** to **Preview** (the switch is at the start of the toolbar; arrow keys move between the two). It shows the PDF of the selected covers with the current options, one page at a time with **‹** and **›** and "Page X of N", and updates about 300 ms after the last change to the selection or an option. It is the same PDF **Save PDF** writes. Nothing is rendered while the gallery is shown.
+9. Click **Save PDF** (or press **Ctrl+P**), choose where to save (the suggested name gives the format, paper, cover size and any cut mode other than Border, for example `covers_A4_Standard.pdf`, `covers_Letter_Mini.pdf`, `covers_A4_Standard_bleed.pdf`, `covers_A4_instax.pdf`, `covers_A4_Large_square.pdf`, `spines_A4_Standard.pdf`, `polaroid_A4_Standard.pdf` or, for review cards, ticket stubs, full pages and checklists, `cards_A4.pdf`, `stubs_A4.pdf`, `fullpage_A4.pdf` and `checklist_A4.pdf`), then **Open PDF** to view it. A toast says "PDF saved" with the file name, the number of covers and pages, and its own **Open PDF**.
 
 Covers are placed in the grid order (file name, case-insensitive, numbers in natural order). JPEG, PNG, GIF and WebP images are supported.
 
-The tab remembers its options between runs: the format, what review cards are for (only once you picked it here), the cover size, crop mode, paper, cut mode, credits page, header, font and Colour-in. They are saved in the settings file (under `"print"`, see [TMDB API key](#tmdb-api-key) for where it lives) each time you change one, the header once you leave the field. An option the app no longer offers falls back to its default. The folder and the Gallery | Preview switch are not remembered.
+The tab remembers its options between runs: the format, what review cards are for (only once you picked it here), the cover size, crop mode, paper, cut mode, credits page, header, font and Colour-in. They are saved in the settings file (under `"print"`, see [TMDB API key](#tmdb-api-key) for where it lives) each time you change one, the header once you leave the field. An option the app no longer offers falls back to its default. The folder and the Pick covers | Preview switch are not remembered.
 
 Grid per paper and cover size (columns × rows = covers per page):
 
@@ -653,15 +683,15 @@ Some printables need no downloaded images. Each one is a **page kind** with its 
 
 They live in the **Make pages** tab, in three columns:
 
-- **Page**: the page kinds; pick one.
+- **Pick a page**: the page kinds, each with an icon; pick one. A kind's tooltip, and the line under its name in the next column, say what it is for.
 - **Options**: the kind's own options, then **Page** (the paper, and the cut mode for kinds that are cut out) and **Lettering** (the title, for kinds that print one, and the **Font** and **Colour-in** controls, see [Lettering](#lettering)).
-- **Preview**: a live preview of the PDF, shown by default. It updates about 300 ms after the last option change and stays on the page shown (or the last one, if the PDF gets shorter); **‹** and **›** step through the pages, with "Page X of N". It is the same PDF **Export PDF…** writes. **Export PDF…** saves it, starting in the Print covers folder, and **Open PDF** opens the saved file.
+- **Preview**: a live preview of the PDF, shown by default. It updates about 300 ms after the last option change and stays on the page shown (or the last one, if the PDF gets shorter); **‹** and **›** step through the pages, with "Page X of N". It is the same PDF **Save PDF** writes. **Save PDF** (or **Ctrl+P**) saves it, starting in the Print covers folder, and **Open PDF** opens the saved file. A toast says "PDF saved" with the file name and, when the preview has counted them, the pages, and its own **Open PDF**. The note beside **Save PDF** reminds you to print at actual size.
 
 The preview is rendered by Go into memory (no temporary file) and served by the app's asset handler at `/preview`, which keeps only the last few renders; the frontend draws it onto a `<canvas>` with [pdf.js](#third-party-software), the same way on every platform. The same handler serves the cover thumbnails at `/thumbs` and the [lettering fonts](#lettering) at `/fonts/`.
 
 The tab remembers the last page kind and the shared options (paper, cut mode, title, font and Colour-in) between runs, in the settings file under `"pages"`, separately from Print covers; a kind's own options (spacing, month, habits…) are not remembered.
 
-To make a dot grid page: open **Make pages**, pick **Dot grid**, choose the dot spacing and the paper, type a title if you want one, and click **Export PDF…**.
+To make a dot grid page: open **Make pages**, pick **Dot grid**, choose the dot spacing and the paper, type a title if you want one, and click **Save PDF**.
 
 ### Dot grid
 
@@ -680,7 +710,7 @@ On A4 at 5 mm that is 39 × 57 dots (39 × 54 with a title). The cut mode does n
 
 A month or a whole year of moon phases, one moon per day, with the new and full moons marked. The phases are computed on your computer: no network, no API key, nothing to license.
 
-To make one: open **Make pages**, pick **Moon calendar**, choose the month, year, layout and hemisphere, and click **Export PDF…**.
+To make one: open **Make pages**, pick **Moon calendar**, choose the month, year, layout and hemisphere, and click **Save PDF**.
 
 | Setting      | Rule |
 |--------------|------|
@@ -709,7 +739,7 @@ The cut mode does not apply.
 
 A month grid with a box per day to write in, for any month from 1900 to 2100, weeks starting on Monday or Sunday. It fits one page.
 
-To make one: open **Make pages**, pick **Month calendar**, choose the month, year and week start, and click **Export PDF…**.
+To make one: open **Make pages**, pick **Month calendar**, choose the month, year and week start, and click **Save PDF**.
 
 | Setting        | Rule |
 |----------------|------|
@@ -733,7 +763,7 @@ The cut mode does not apply.
 
 A habit per row and a box per day of the month, to tick off each day you keep it. With no habits it prints blank rows to write them in by hand.
 
-To make one: open **Make pages**, pick **Habit tracker**, choose the month and year, type your habits one per line, and click **Export PDF…**.
+To make one: open **Make pages**, pick **Habit tracker**, choose the month and year, type your habits one per line, and click **Save PDF**.
 
 | Setting | Rule |
 |---------|------|
@@ -761,7 +791,7 @@ The cut mode does not apply.
 
 Quotes laid out as cut-out cards, two columns of them, in the lettering font. Search a person on Wikiquote and tick the quotes you want, type your own, or both. With no quotes it prints a page of empty card frames to write in by hand.
 
-To make one: open **Make pages**, pick **Quote cards**, type a name in **Find quotes by** (for example `Mark Twain`), click **Search** (or press Enter), tick the quotes you want, and click **Export PDF…**.
+To make one: open **Make pages**, pick **Quote cards**, type a name in **Find quotes by** (for example `Mark Twain`), click **Search** (or press Enter), tick the quotes you want, and click **Save PDF**.
 
 | Setting | Rule |
 |---------|------|
@@ -801,7 +831,7 @@ The search is the only part of **Make pages** that uses the network; typed quote
 
 A vector map of the world or of one continent with the countries you have visited filled in, and optionally their names listed below it. The map data is embedded in the app: no network, no API key.
 
-To make one: open **Make pages**, pick **Visited map**, choose the region, type the countries you have visited (for example `Spain, Japan, MX, Perú`), and click **Export PDF…**.
+To make one: open **Make pages**, pick **Visited map**, choose the region, type the countries you have visited (for example `Spain, Japan, MX, Perú`), and click **Save PDF**.
 
 | Setting           | Rule |
 |-------------------|------|
@@ -843,7 +873,7 @@ The map fills the width at the top of the area. With the list, it shrinks (down 
 
 Your recipes laid out as landscape cards to cut out, like index cards, or one recipe a page. Type them in, import them from a [Markdown file](#markdown-format), or both, with an optional photo of your own. With no recipes it prints blank cards to fill in by hand. Nothing is downloaded: see [no recipe source](#no-recipe-source).
 
-To make one: open **Make pages**, pick **Recipe cards**, click **Add recipe** (or **Import…**), fill in the recipe, choose the card size, and click **Export PDF…**.
+To make one: open **Make pages**, pick **Recipe cards**, click **Add recipe** (or **Import…**), fill in the recipe, choose the card size, and click **Save PDF**.
 
 | Setting | Rule |
 |---------|------|
@@ -966,7 +996,7 @@ Your own recipes and your own photos need no licence, so the page kind stays off
 
 A ready-made one-page chart of kitchen conversions to glue in next to your recipes. It has no options; it is computed by the app, no network.
 
-To make one: open **Make pages**, pick **Kitchen conversions**, choose the paper, and click **Export PDF…**.
+To make one: open **Make pages**, pick **Kitchen conversions**, choose the paper, and click **Save PDF**.
 
 | Table | Rows |
 |-------|------|
@@ -1001,7 +1031,7 @@ The cut mode does not apply.
 
 A care card for each of your plants, to keep next to its plate: the plant's name, its picture, and ruled **Light**, **Water**, **Soil** and **Notes** fields. Pair it with a plate from the [Nature](#nature) media type. With no plants it prints blank cards to fill in by hand.
 
-To make one: open **Make pages**, pick **Plant care cards**, click **Add plant**, choose its image and fill in what you know, choose the card size, and click **Export PDF…**.
+To make one: open **Make pages**, pick **Plant care cards**, click **Add plant**, choose its image and fill in what you know, choose the card size, and click **Save PDF**.
 
 | Setting | Rule |
 |---------|------|
@@ -1155,12 +1185,12 @@ To add a language, add a dictionary next to `frontend/src/i18n/en.ts` (the compi
 
 ## Theme and sections shown
 
-**Settings** has three tabs: **General** (language, theme and sections shown), **API keys** (TMDB, IGDB, BHL and BoardGameGeek) and **About** (fonts and credits). **Save** saves every tab at once. Settings opens by itself on the app's first run on a computer (once: closing it without saving counts); the tip that suggests a key opens it on **API keys**.
+**Settings** (the sliders button in the header) is a dotted paper card with three notebook tabs: **General** (language, theme and sections shown), **API keys** (TMDB, IGDB, BHL and BoardGameGeek) and **About** (fonts and credits). **Save** saves every tab at once. Settings opens by itself on the app's first run on a computer (once: closing it without saving counts), and the [quick tour](#quick-tour) follows when it closes; the tip that suggests a key opens it on **API keys**. Each key field has an eye button (**Show key**) that shows or hides what you typed.
 
 The theme and the sections shown are in **General** and apply as soon as you click **Save**.
 
-- **Theme**: **System** (the default) follows the system's light or dark setting; **Light** and **Dark** override it. Saved as `"theme"`: `""`, `"light"` or `"dark"`.
-- **Sections shown**: a checkbox tree of the app's sections and the lists inside them:
+- **Theme**: **System** (the default) follows the system's light or dark setting; **Light** and **Dark** override it. Each option shows a swatch: paper for Light, the night journal for Dark, half of each for System. Saved as `"theme"`: `""`, `"light"` or `"dark"`.
+- **Sections shown**: a checkbox tree of the app's sections, each in its own card with its icon, and the lists inside them (media types and page kinds show their icons too). A hidden section's card turns dashed.
   - **Download**: the media types.
   - **Print covers**: paper, formats, cover sizes, crop modes and cut modes. Paper and cut modes also apply to **Make pages**, which shares them.
   - **Make pages**: the page kinds.
@@ -1229,7 +1259,7 @@ The root package embeds `frontend/dist`, so build the frontend once first (`cd f
 ```
 main.go, app.go        Wails entry point and the methods bound to the UI
 frontend/              Vanilla TypeScript + Vite UI
-  src/                 main.ts (download tab and tabs), print.ts (print sheet tab), pages.ts (make pages tab), quotesForm.ts (the quote cards search and picks), recipesForm.ts (the recipe list and editor, import and photo), pageForms.ts (the option forms of the page kinds), preview.ts (live PDF preview), lettering.ts (font picker and Colour-in), settings.ts (Settings dialog and About), view.ts (the sections and lists the user can hide), viewConfig.ts (the Sections shown tree), theme.ts and style.css
+  src/                 main.ts (download tab and tabs), print.ts (print sheet tab), pages.ts (make pages tab), quotesForm.ts (the quote cards search and picks), recipesForm.ts (the recipe list and editor, import and photo), pageForms.ts (the option forms of the page kinds), preview.ts (live PDF preview), lettering.ts (font picker and Colour-in), settings.ts (Settings dialog and About), view.ts (the sections and lists the user can hide), viewConfig.ts (the Sections shown tree), tooltip.ts (tooltips and the ? info dots), toast.ts (toasts), tour.ts (quick tour), shortcuts.ts (Ctrl/Cmd+P), icons.ts (icons and format sketches), theme.ts and style.css (the washi & ink look)
   wailsjs/             generated bindings (committed)
 cmd/covers/            command-line tool
 internal/
@@ -1278,8 +1308,9 @@ That's all. The UI lists media types from the registry and uses the creator labe
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist`) | [Apache License 2.0](https://github.com/mozilla/pdf.js/blob/master/LICENSE) | draws the live PDF preview; bundled into the app by Vite with its worker, not loaded from a CDN |
 | Lettering fonts: Kaushan Script, Pacifico, Sacramento, Patrick Hand, Amatic SC, Titan One, Bungee, Bungee Outline, Londrina Outline (9 fonts, from [Google Fonts](https://github.com/google/fonts)) | [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/) | [lettering](#lettering) of headers and titles; embedded unmodified, subset into each PDF |
 | Luckiest Guy (from [Google Fonts](https://github.com/google/fonts)) | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) | [lettering](#lettering) of headers and titles; embedded unmodified, subset into each PDF |
+| Interface fonts: [Fredoka](https://fonts.google.com/specimen/Fredoka), [Nunito](https://fonts.google.com/specimen/Nunito) and [Caveat](https://fonts.google.com/specimen/Caveat) (the `@fontsource/fredoka`, `@fontsource/nunito` and `@fontsource/caveat` 5.3.0 packages from [Fontsource](https://fontsource.org/)) | [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/) | the app's interface text (headings, body text and handwritten asides); the Latin and Latin Extended WOFF2 files are bundled into the app by Vite, not loaded from a CDN; never in PDFs |
 | [Go fonts](https://go.dev/blog/go-fonts) (Go Regular, Go Bold) | BSD 3-Clause | every PDF's text and the Default lettering font |
 | [Natural Earth](https://www.naturalearthdata.com/) 1:50m Admin 0 – Countries, v5.1.2 (names from Wikidata, CC0) | [public domain](https://www.naturalearthdata.com/about/terms-of-use/) | the [visited map](#map-data); simplified and embedded |
 | "Powered by BGG" logo (`powered-by-bgg-rgb.svg`, `powered-by-bgg-reversed-rgb.svg`, from BGG's official logo set linked from the [XML API Terms of Use](https://boardgamegeek.com/wiki/page/XML_API_Terms_of_Use)) | BoardGameGeek's trademark, used as its terms require | credits BoardGameGeek in the Download tab and **Settings → About**, linked to BGG; embedded unmodified in `frontend/src/assets/` |
 
-Each font's licence file ships in `internal/sheet/fonts/<id>/` and can be read in **Settings → About**, which also names pdf.js.
+Each font's licence file ships in `internal/sheet/fonts/<id>/` and can be read in **Settings → About**, which also names pdf.js and the interface fonts.
