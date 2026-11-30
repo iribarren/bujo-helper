@@ -47,6 +47,9 @@ func (o DotGridOptions) pages() int { return 1 }
 // in the lettering l, and the dots below it. A dot grid prints no labels.
 func (o DotGridOptions) draw(pdf *pdfDoc, page Page, title string, l lettering, _ PageLabels) error {
 	pdf.AddPage()
+	if pdf.cozy() {
+		return o.drawCozy(pdf, page, title, l)
+	}
 	if title != "" {
 		band := dotGridTitleBand(page)
 		drawHeader(pdf, l, band, fitHeader(pdf, l, title, band.W))
@@ -108,4 +111,47 @@ func (g dotGrid) Dots() []Point {
 		}
 	}
 	return dots
+}
+
+// drawCozy draws the page in the Cozy style on the page just added: the
+// page frame and title (see drawCozyPage), and the same dots in a soft
+// muted colour.
+func (o DotGridOptions) drawCozy(pdf *pdfDoc, page Page, title string, l lettering) error {
+	if err := drawCozyPage(pdf, page, title, l, cozyLooks[DotGridKind]); err != nil {
+		return err
+	}
+	defer saveGState(pdf).restore(pdf)
+	setFill(pdf, softDot)
+	for _, d := range newDotGrid(page, float64(o.Spacing), title != "").Dots() {
+		pdf.Circle(d.X, d.Y, dotRadius, "F")
+	}
+	return pdf.Error()
+}
+
+// dotGridTitleDeco sets a dot grid's title on a sage pill, with a butter
+// sparkle and a small one right of it, as far as the band has room.
+func dotGridTitleDeco(t pageTitle) cozyTitleDeco {
+	d := cozyTitleDeco{Tone: toneSage}
+	core := t.Text
+	if b, ok := titleBack(t, titlePillPadX); ok {
+		d.Back, core = b, b
+	}
+	right := []cozyOrn{
+		doodleOrn(cozySparkle, titleDoodle, toneButter, false),
+		doodleOrn(cozySparkle, titleSmallSpark, toneButter, false),
+	}
+	d.Orns = cozyBeside(t.Band, core, nil, right)
+	return d
+}
+
+// dotGridEdge puts rose tape on the frame's top edge near the right
+// corner, lavender tape on its bottom edge near the left corner, and a
+// rose flower on its right side, low down.
+func dotGridEdge(frame Box) []cozyOrn {
+	in := cozyFrameR + pageTapeW
+	return []cozyOrn{
+		edgeTape(frame, frame.X+frame.W-in, true, 6, toneRose),
+		edgeTape(frame, frame.X+in, false, -5, toneLavender),
+		edgeDoodle(frame, cozyFlower, frame.Y+frame.H*0.86, false, toneRose),
+	}
 }

@@ -129,9 +129,46 @@ func (o CalendarOptions) draw(pdf *pdfDoc, page Page, title string, l lettering,
 		return err
 	}
 	pdf.AddPage()
+	if pdf.cozy() {
+		return o.drawCozy(pdf, page, title, l, labels)
+	}
 	drawPageTitle(pdf, page, title, l)
 	drawGridSheet(pdf, o.sheet(page, labels))
 	return pdf.Error()
+}
+
+// calendarGrid is the geometry of a month grid: Weeks rows of 7 cells
+// CellW × CellH under a weekday header row HeaderH high, from Top.
+type calendarGrid struct {
+	Area                 Box
+	Start                time.Weekday
+	Weeks                [][7]int // day numbers, 0 for a blank cell
+	CellW, CellH         float64
+	HeaderH, Top, CellsY float64 // CellsY is the top of the first week
+}
+
+// grid sizes the month grid in the space below the title band (see
+// sheet).
+func (o CalendarOptions) grid(page Page) calendarGrid {
+	area := moonArea(page)
+	start := calendarWeekday(o.WeekStart)
+	weeks := monthWeeks(o.Year, time.Month(o.Month), start)
+	cellW := area.W / 7
+	headerH := lineHeight(calendarHeaderSize) + 2
+	cellH := min((area.H-headerH)/float64(len(weeks)), cellW*calendarMaxCellRatio)
+	top := area.Y + (area.H-headerH-cellH*float64(len(weeks)))/2
+	return calendarGrid{Area: area, Start: start, Weeks: weeks, CellW: cellW, CellH: cellH, HeaderH: headerH, Top: top, CellsY: top + headerH}
+}
+
+// cell is the box of the cell in week r, column c.
+func (g calendarGrid) cell(r, c int) Box {
+	return Box{X: g.Area.X + float64(c)*g.CellW, Y: g.CellsY + float64(r)*g.CellH, W: g.CellW, H: g.CellH}
+}
+
+// weekend reports whether column c is a Saturday or a Sunday.
+func (g calendarGrid) weekend(c int) bool {
+	wd := (int(g.Start) + c) % 7
+	return wd == int(time.Saturday) || wd == int(time.Sunday)
 }
 
 // sheet lays out the month grid in the space below the title band: a
@@ -141,28 +178,21 @@ func (o CalendarOptions) draw(pdf *pdfDoc, page Page, title string, l lettering,
 // the space. Empty cells before the first day and after the last have no
 // box.
 func (o CalendarOptions) sheet(page Page, labels PageLabels) gridSheet {
-	area := moonArea(page)
-	start := calendarWeekday(o.WeekStart)
-	weeks := monthWeeks(o.Year, time.Month(o.Month), start)
-	cellW := area.W / 7
-	headerH := lineHeight(calendarHeaderSize) + 2
-	cellH := min((area.H-headerH)/float64(len(weeks)), cellW*calendarMaxCellRatio)
-	top := area.Y + (area.H-headerH-cellH*float64(len(weeks)))/2
-
+	g := o.grid(page)
 	var s gridSheet
-	for c, wd := range weekdaysFrom(labels.Weekdays, start) {
-		s.Texts = append(s.Texts, moonText{Text: wd, Box: Box{X: area.X + float64(c)*cellW, Y: top, W: cellW, H: headerH}, Size: calendarHeaderSize, Centred: true})
+	for c, wd := range weekdaysFrom(labels.Weekdays, g.Start) {
+		s.Texts = append(s.Texts, moonText{Text: wd, Box: Box{X: g.Area.X + float64(c)*g.CellW, Y: g.Top, W: g.CellW, H: g.HeaderH}, Size: calendarHeaderSize, Centred: true})
 	}
-	for r, week := range weeks {
+	for r, week := range g.Weeks {
 		for c, day := range week {
 			if day == 0 {
 				continue
 			}
-			cell := Box{X: area.X + float64(c)*cellW, Y: top + headerH + float64(r)*cellH, W: cellW, H: cellH}
+			cell := g.cell(r, c)
 			s.Boxes = append(s.Boxes, cell)
 			s.Texts = append(s.Texts, moonText{
 				Text: strconv.Itoa(day),
-				Box:  Box{X: cell.X + calendarPad, Y: cell.Y + calendarPad, W: cellW - 2*calendarPad, H: lineHeight(calendarDaySize)},
+				Box:  Box{X: cell.X + calendarPad, Y: cell.Y + calendarPad, W: g.CellW - 2*calendarPad, H: lineHeight(calendarDaySize)},
 				Size: calendarDaySize,
 			})
 		}
@@ -219,4 +249,88 @@ func drawGridSheet(pdf *pdfDoc, s gridSheet) {
 		}
 		pdf.Text(x, baseline(t.Box.Y+(t.Box.H-lineHeight(t.Size))/2, t.Size), t.Text)
 	}
+}
+
+// Cozy month calendar settings, mm.
+const (
+	calendarPillGap = 1.0 // between weekday pills
+	calendarInset   = 0.6 // between a cell and its rounded border
+	calendarCellR   = 2.0
+)
+
+// drawCozy draws the page in the Cozy style on the page just added: the
+// page frame and title (see drawCozyPage), weekday headers on pastel pills
+// in turn rose, butter, sage and lavender, day cells with rounded light
+// borders, weekends tinted butter (white in Colour-in), blank cells dashed,
+// and the same day numbers and weekday names in the same places.
+func (o CalendarOptions) drawCozy(pdf *pdfDoc, page Page, title string, l lettering, labels PageLabels) error {
+	if err := drawCozyPage(pdf, page, title, l, cozyLooks[CalendarKind]); err != nil {
+		return err
+	}
+	g := o.grid(page)
+	s := o.sheet(page, labels)
+	for r, week := range g.Weeks {
+		for c, day := range week {
+			b := padded(g.cell(r, c), calendarInset)
+			switch {
+			case day == 0:
+				cozyCell(pdf, b, calendarCellR, blankLine, nil, true)
+			case g.weekend(c) && !l.colourIn:
+				cozyCell(pdf, b, calendarCellR, cellLine, &weekendTint, false)
+			default:
+				cozyCell(pdf, b, calendarCellR, cellLine, nil, false)
+			}
+		}
+	}
+	headers, days := s.Texts[:7], s.Texts[7:]
+	for c, h := range headers {
+		tone := cozyTone(c % len(cozyTones))
+		cozyPill(pdf, calendarPill(h.Box), tone, l.colourIn)
+		label := tone.colours().Ink
+		if l.colourIn {
+			label = ink
+		}
+		drawTexts(pdf, label, h)
+	}
+	drawTexts(pdf, ink, days...)
+	return pdf.Error()
+}
+
+// calendarPill is the pill behind a weekday header in box: the column less
+// calendarPillGap, a little shorter than the header row.
+func calendarPill(box Box) Box {
+	return Box{X: box.X + calendarPillGap/2, Y: box.Y + 0.4, W: box.W - calendarPillGap, H: box.H - 0.8}
+}
+
+// drawTexts draws texts as drawGridSheet does, in colour c.
+func drawTexts(pdf *pdfDoc, c rgb, texts ...moonText) {
+	pdf.SetTextColor(c.R, c.G, c.B)
+	for _, t := range texts {
+		pdf.SetFont(textFont, "", t.Size)
+		x := t.Box.X
+		if t.Centred {
+			x += (t.Box.W - pdf.GetStringWidth(t.Text)) / 2
+		}
+		pdf.Text(x, baseline(t.Box.Y+(t.Box.H-lineHeight(t.Size))/2, t.Size), t.Text)
+	}
+}
+
+// calendarTitleDeco flanks a month calendar's title with rose and sage
+// washi tape, a lavender star beyond the left tape and a butter sparkle
+// beyond the right one, as far as the band has room.
+func calendarTitleDeco(t pageTitle) cozyTitleDeco {
+	left := []cozyOrn{
+		tapeOrn(cozyTape{W: titleTapeW, H: titleTapeH, Deg: -6}, toneRose),
+		doodleOrn(cozyStar, titleDoodle*0.8, toneLavender, false),
+	}
+	right := []cozyOrn{
+		tapeOrn(cozyTape{W: titleTapeW, H: titleTapeH, Deg: 5}, toneSage),
+		doodleOrn(cozySparkle, titleDoodle, toneButter, false),
+	}
+	return cozyTitleDeco{Orns: cozyBeside(t.Band, t.Text, left, right)}
+}
+
+// calendarEdge puts a rose flower on the frame's left side, low down.
+func calendarEdge(frame Box) []cozyOrn {
+	return []cozyOrn{edgeDoodle(frame, cozyFlower, frame.Y+frame.H*0.82, true, toneRose)}
 }

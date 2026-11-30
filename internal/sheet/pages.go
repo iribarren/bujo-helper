@@ -390,3 +390,161 @@ func buildPage(kind string, s PageSettings, options json.RawMessage) (*pdfDoc, e
 	}
 	return pdf, nil
 }
+
+// Cozy make pages. Each kind Cozy restyles draws its content in its own
+// cozy drawer and dresses the page with drawCozyPage: the dashed rounded
+// page frame inside the margins, the snip hint on its bottom edge, the
+// title with what its look sets behind and beside it, and the look's
+// ornaments on the frame's edges. Everything sits in free space: the
+// title band around the text, and the margins between the frame and the
+// content, which keeps MinMargin clear.
+
+// pageTitle is a page title as drawPageTitle lays it out: its band, its
+// line, and the line box of the text, centred in the band.
+type pageTitle struct {
+	Band Box
+	Line headerLine
+	Text Box
+}
+
+// layoutPageTitle lays out title, which is not empty, on page in the
+// lettering l, whose font must be added, as drawPageTitle draws it.
+func layoutPageTitle(pdf *pdfDoc, page Page, title string, l lettering) pageTitle {
+	band := dotGridTitleBand(page)
+	line := fitHeader(pdf, l, title, band.W)
+	l.setFont(pdf, line.Size)
+	w := pdf.GetStringWidth(line.Text)
+	h := lineHeight(line.Size)
+	return pageTitle{
+		Band: band,
+		Line: line,
+		Text: Box{X: band.X + (band.W-w)/2, Y: band.Y + (band.H-h)/2, W: w, H: h},
+	}
+}
+
+// cozyTitleDeco is what a Cozy page sets behind and beside its title.
+type cozyTitleDeco struct {
+	Back   Box      // a pill or ribbon behind the text; none if W is 0
+	Ribbon bool     // Back is a notched ribbon, not a pill
+	Tone   cozyTone // Back's tone
+	Orns   []cozyOrn
+}
+
+// cozyPageLook is how a Cozy page kind dresses its title and frame.
+type cozyPageLook struct {
+	// Title places the title's deco from its layout.
+	Title func(t pageTitle) cozyTitleDeco
+	// Edge places the ornaments on the edges of the page frame.
+	Edge func(frame Box) []cozyOrn
+}
+
+// cozyLooks are the looks of the kinds Cozy restyles, by kind ID.
+var cozyLooks = map[string]cozyPageLook{
+	CalendarKind:    {Title: calendarTitleDeco, Edge: calendarEdge},
+	HabitsKind:      {Title: habitsTitleDeco, Edge: habitsEdge},
+	MoonKind:        {Title: moonTitleDeco, Edge: moonEdge},
+	DotGridKind:     {Title: dotGridTitleDeco, Edge: dotGridEdge},
+	ConversionsKind: {Title: conversionsTitleDeco, Edge: conversionsEdge},
+}
+
+// Cozy page settings, mm.
+const (
+	pageTapeW       = 16.0 // tape on the frame's edges
+	pageTapeH       = 4.0
+	pageFlowerSize  = 5.6 // a flower on the frame's side, in the margin
+	titleTapeW      = 15.0
+	titleTapeH      = 4.0
+	titleDoodle     = 5.0 // doodles beside a title
+	titleSmallSpark = 3.0
+	titleBackPadY   = 1.2 // between the title text and its pill or ribbon
+	titlePillPadX   = 4.0
+	titleRibbonPadX = 7.0
+	titleNotch      = 3.0 // depth of a ribbon's notches
+)
+
+// drawCozyPage draws what a Cozy page adds around its content: the page
+// frame with the snip hint on its bottom edge, then, when there is a
+// title, the look's back, the title as drawPageTitle draws it and the
+// ornaments beside it, and last the ornaments on the frame's edges. In
+// Colour-in the ornaments are outlines.
+func drawCozyPage(pdf *pdfDoc, page Page, title string, l lettering, look cozyPageLook) error {
+	frame := cozyPageFrame(page)
+	cozyFrame(pdf, frame, cozyFrameR)
+	if err := drawCozyFrameSnip(pdf, frame); err != nil {
+		return err
+	}
+	if title != "" {
+		t := layoutPageTitle(pdf, page, title, l)
+		d := look.Title(t)
+		if d.Back.W > 0 {
+			if d.Ribbon {
+				cozyRibbon(pdf, d.Back, titleNotch, d.Tone, l.colourIn)
+			} else {
+				cozyPill(pdf, d.Back, d.Tone, l.colourIn)
+			}
+		}
+		drawHeader(pdf, l, t.Band, t.Line)
+		drawOrns(pdf, d.Orns, l.colourIn)
+	}
+	drawOrns(pdf, look.Edge(frame), l.colourIn)
+	return pdf.Error()
+}
+
+// cozyFrameSnip is the box of the snip hint, its text textW wide, centred
+// on the bottom edge of the page frame, and whether it fits there: inside
+// the bottom margin, clear of the content, and along the straight part of
+// the edge.
+func cozyFrameSnip(frame Box, textW float64) (Box, bool) {
+	b := cozySnipBox(frame.X+frame.W/2, frame.Y+frame.H, textW)
+	bottomMargin := Box{X: frame.X + cozyFrameR, Y: frame.Y + frame.H - (MinMargin - cozyPageInset), W: frame.W - 2*cozyFrameR}
+	bottomMargin.H = frame.Y + frame.H + cozyPageInset - bottomMargin.Y
+	return b, boxInside(b, bottomMargin)
+}
+
+// drawCozyFrameSnip draws the snip hint on the bottom edge of frame, when
+// it fits there.
+func drawCozyFrameSnip(pdf *pdfDoc, frame Box) error {
+	if err := addLetteringFont(pdf, LetteringFont(cozyHandFont)); err != nil {
+		return err
+	}
+	f := pdf.font
+	pdf.SetFont(cozyHandFont, "", cozySnipPt)
+	textW := pdf.GetStringWidth(cozySnipText)
+	if f.family != "" {
+		pdf.SetFont(f.family, f.style, f.size)
+	}
+	b, ok := cozyFrameSnip(frame, textW)
+	if !ok {
+		return nil
+	}
+	return cozySnipAt(pdf, b.X+b.W/2, b.Y+b.H/2, cozySnipText, true)
+}
+
+// titleBack is the box behind text t, padX wider each side and
+// titleBackPadY taller each way but no taller than the band, and whether
+// it fits in the band.
+func titleBack(t pageTitle, padX float64) (Box, bool) {
+	padY := min(titleBackPadY, (t.Band.H-t.Text.H)/2)
+	b := Box{X: t.Text.X - padX, Y: t.Text.Y - padY, W: t.Text.W + 2*padX, H: t.Text.H + 2*padY}
+	return b, padY >= 0 && boxInside(b, t.Band)
+}
+
+// edgeTape is washi tape on the top (top) or bottom edge of frame,
+// centred at x and turned deg.
+func edgeTape(frame Box, x float64, top bool, deg float64, tone cozyTone) cozyOrn {
+	y := frame.Y
+	if !top {
+		y += frame.H
+	}
+	return tapeOrn(cozyTape{X: x, Y: y, W: pageTapeW, H: pageTapeH, Deg: deg}, tone)
+}
+
+// edgeDoodle is doodle d on a white disc on the left (left) or right side
+// of frame, centred at y.
+func edgeDoodle(frame Box, d cozyDoodle, y float64, left bool, tone cozyTone) cozyOrn {
+	x := frame.X + frame.W
+	if left {
+		x = frame.X
+	}
+	return doodleOrn(d, pageFlowerSize, tone, true).at(x, y)
+}

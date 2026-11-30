@@ -33,6 +33,15 @@ var (
 	ruleLine   = rgb{0xCD, 0xBF, 0xCF} // dotted write-on lines
 	hatchLine  = rgb{0xCF, 0xC6, 0xD2} // colour-in tape hatching
 	white      = rgb{0xFF, 0xFF, 0xFF}
+	// Make pages.
+	cellLine    = rgb{0xE3, 0xD8, 0xE5} // day cell and table card borders
+	blankLine   = rgb{0xEE, 0xE6, 0xEF} // dashed blank calendar cells
+	weekendTint = rgb{0xFD, 0xF6, 0xE6} // weekend cells and columns
+	checkDot    = rgb{0xD2, 0xC6, 0xD5} // habit check circles
+	softDot     = rgb{0xB9, 0xAC, 0xBD} // dot grid dots
+	moonUnlit   = rgb{0xEF, 0xEA, 0xF6} // the moon's dark part
+	moonLine    = rgb{0x8A, 0x7F, 0x8E} // the moon's outline
+	eventFill   = rgb{0xF8, 0xF5, 0xFC} // new and full moon cells
 )
 
 // cozyTone is one of the kit's four pastel tones.
@@ -51,14 +60,15 @@ type toneColours struct {
 	Tape, TapeLight rgb // washi tape stripes
 	Fill, Stroke    rgb // doodles
 	Label           rgb // pill backgrounds
+	Ink             rgb // text on a pill
 }
 
 // cozyTones gives each tone its colours.
 var cozyTones = [...]toneColours{
-	toneRose:     {Tape: rgb{0xF2, 0xB8, 0xB5}, TapeLight: rgb{0xF7, 0xCF, 0xCC}, Fill: roseSoft, Stroke: rose, Label: roseSoft},
-	toneButter:   {Tape: butterDeep, TapeLight: butter, Fill: butterDeep, Stroke: rgb{0xB8, 0x91, 0x3A}, Label: butter},
-	toneSage:     {Tape: rgb{0xB9, 0xD3, 0xBE}, TapeLight: sage, Fill: sage, Stroke: rgb{0x6E, 0x9C, 0x78}, Label: sage},
-	toneLavender: {Tape: lavender, TapeLight: lavSoft, Fill: lavender, Stroke: plum, Label: lavSoft},
+	toneRose:     {Tape: rgb{0xF2, 0xB8, 0xB5}, TapeLight: rgb{0xF7, 0xCF, 0xCC}, Fill: roseSoft, Stroke: rose, Label: roseSoft, Ink: rgb{0x7E, 0x34, 0x39}},
+	toneButter:   {Tape: butterDeep, TapeLight: butter, Fill: butterDeep, Stroke: rgb{0xB8, 0x91, 0x3A}, Label: butter, Ink: rgb{0x6B, 0x4F, 0x12}},
+	toneSage:     {Tape: rgb{0xB9, 0xD3, 0xBE}, TapeLight: sage, Fill: sage, Stroke: rgb{0x6E, 0x9C, 0x78}, Label: sage, Ink: rgb{0x2F, 0x5A, 0x3D}},
+	toneLavender: {Tape: lavender, TapeLight: lavSoft, Fill: lavender, Stroke: plum, Label: lavSoft, Ink: rgb{0x5E, 0x3F, 0x55}},
 }
 
 // colours returns t's colours; an unknown tone is rose.
@@ -453,7 +463,8 @@ func cozyScissors(pdf *pdfDoc, cx, cy, size float64, _ cozyTone, _ bool) {
 	pdf.DrawPath("D")
 }
 
-// cozySnipText is the snip hint at the foot of a Cozy print sheet.
+// cozySnipText is the snip hint at the foot of a Cozy print sheet, and on
+// the frame of a Cozy make page.
 const cozySnipText = "snip along the dashes"
 
 // cozySnip draws the snip hint centred in page's bottom margin: scissors
@@ -461,6 +472,25 @@ const cozySnipText = "snip along the dashes"
 // font and text colour selected before, so text drawn after it is
 // unaffected.
 func cozySnip(pdf *pdfDoc, page Page, text string) error {
+	return cozySnipAt(pdf, page.Width/2, page.Height-MinMargin/2, text, false)
+}
+
+// cozySnipBox is the box of a snip hint whose text is textW wide, centred
+// on (cx, mid): the scissors, the gap and the text, as tall as the taller.
+func cozySnipBox(cx, mid, textW float64) Box {
+	w := cozySnipIcon + cozySnipGap + textW
+	h := max(lineHeight(cozySnipPt), cozySnipIcon)
+	return Box{X: cx - w/2, Y: mid - h/2, W: w, H: h}
+}
+
+// cozySnipClear is how far the white band behind a snip hint on a cut
+// line runs past it, each way along the line and across it.
+const cozySnipClear = 1.0
+
+// cozySnipAt draws the snip hint as cozySnip does, centred on (cx, mid).
+// With onLine, the hint sits on a cut line: a white band behind it hides
+// the dashes it crosses.
+func cozySnipAt(pdf *pdfDoc, cx, mid float64, text string, onLine bool) error {
 	if err := addLetteringFont(pdf, LetteringFont(cozyHandFont)); err != nil {
 		return err
 	}
@@ -470,12 +500,16 @@ func cozySnip(pdf *pdfDoc, page Page, text string) error {
 		defer pdf.SetFont(f.family, f.style, f.size)
 	}
 	pdf.SetFont(cozyHandFont, "", cozySnipPt)
-	textW := pdf.GetStringWidth(text)
-	left := (page.Width - cozySnipIcon - cozySnipGap - textW) / 2
-	mid := page.Height - MinMargin/2
-	cozyScissors(pdf, left+cozySnipIcon/2, mid, cozySnipIcon, toneRose, false)
+	b := cozySnipBox(cx, mid, pdf.GetStringWidth(text))
+	if onLine {
+		g := saveGState(pdf)
+		setFill(pdf, white)
+		pdf.Rect(b.X-cozySnipClear, mid-cozySnipClear, b.W+2*cozySnipClear, 2*cozySnipClear, "F")
+		g.restore(pdf)
+	}
+	cozyScissors(pdf, b.X+cozySnipIcon/2, mid, cozySnipIcon, toneRose, false)
 	pdf.SetTextColor(muted.R, muted.G, muted.B)
-	pdf.Text(left+cozySnipIcon+cozySnipGap, baseline(mid-lineHeight(cozySnipPt)/2, cozySnipPt), text)
+	pdf.Text(b.X+cozySnipIcon+cozySnipGap, baseline(mid-lineHeight(cozySnipPt)/2, cozySnipPt), text)
 	return pdf.Error()
 }
 
@@ -539,3 +573,149 @@ var cozyTapeTones = [...]cozyTone{toneRose, toneButter, toneSage, toneLavender}
 
 // cozyTapeTone is the tone of the i-th tape of a sheet.
 func cozyTapeTone(i int) cozyTone { return cozyTapeTones[i%len(cozyTapeTones)] }
+
+// cozyOrn is one ornament placed on a page: a strip of washi tape, or a
+// doodle, on a white disc when it sits on the cut frame so the dashes do
+// not run through it.
+type cozyOrn struct {
+	Tape   cozyTape
+	Spot   cozySpot
+	Doodle cozyDoodle // nil for tape
+	Tone   cozyTone
+	Disc   bool
+}
+
+// tapeOrn is washi tape t in tone.
+func tapeOrn(t cozyTape, tone cozyTone) cozyOrn { return cozyOrn{Tape: t, Tone: tone} }
+
+// doodleOrn is doodle d of size mm in tone; disc puts it on a white disc.
+func doodleOrn(d cozyDoodle, size float64, tone cozyTone, disc bool) cozyOrn {
+	return cozyOrn{Doodle: d, Spot: cozySpot{Size: size}, Tone: tone, Disc: disc}
+}
+
+// at is o centred on (x, y).
+func (o cozyOrn) at(x, y float64) cozyOrn {
+	o.Tape.X, o.Tape.Y = x, y
+	o.Spot.X, o.Spot.Y = x, y
+	return o
+}
+
+// box is the upright box o takes.
+func (o cozyOrn) box() Box {
+	if o.Doodle == nil {
+		return o.Tape.bounds()
+	}
+	return o.Spot.box()
+}
+
+// draw draws o, as outlines in colour-in.
+func (o cozyOrn) draw(pdf *pdfDoc, colourIn bool) {
+	if o.Doodle == nil {
+		o.Tape.draw(pdf, o.Tone, colourIn)
+		return
+	}
+	if o.Disc {
+		g := saveGState(pdf)
+		setFill(pdf, white)
+		pdf.Circle(o.Spot.X, o.Spot.Y, o.Spot.Size/2, "F")
+		g.restore(pdf)
+	}
+	o.Spot.draw(pdf, o.Doodle, o.Tone, colourIn)
+}
+
+// drawOrns draws orns in order.
+func drawOrns(pdf *pdfDoc, orns []cozyOrn, colourIn bool) {
+	for _, o := range orns {
+		o.draw(pdf, colourIn)
+	}
+}
+
+// cozyBesideGap is the room between ornaments set beside each other.
+const cozyBesideGap = 2.5
+
+// cozyBeside sets ornaments beside core, centred down band: left ones
+// from core's left side outwards, right ones from its right side, each
+// cozyBesideGap from the last. A side stops at the first ornament that
+// would leave band, so only those that fit are returned.
+func cozyBeside(band, core Box, left, right []cozyOrn) []cozyOrn {
+	var out []cozyOrn
+	mid := band.Y + band.H/2
+	x := core.X
+	for _, o := range left {
+		w := o.box().W
+		x -= cozyBesideGap + w
+		p := o.at(x+w/2, mid)
+		if !boxInside(p.box(), band) {
+			break
+		}
+		out = append(out, p)
+	}
+	x = core.X + core.W
+	for _, o := range right {
+		w := o.box().W
+		p := o.at(x+cozyBesideGap+w/2, mid)
+		if !boxInside(p.box(), band) {
+			break
+		}
+		out = append(out, p)
+		x += cozyBesideGap + w
+	}
+	return out
+}
+
+// cozyRibbon fills b as a banner with notched ends, each notch notch deep,
+// in tone's label colour, or, in colour-in, outlines it in ink on white.
+func cozyRibbon(pdf *pdfDoc, b Box, notch float64, tone cozyTone, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	pts := []fpdf.PointType{
+		{X: b.X, Y: b.Y}, {X: b.X + b.W, Y: b.Y}, {X: b.X + b.W - notch, Y: b.Y + b.H/2},
+		{X: b.X + b.W, Y: b.Y + b.H}, {X: b.X, Y: b.Y + b.H}, {X: b.X + notch, Y: b.Y + b.H/2},
+	}
+	if colourIn {
+		setFill(pdf, white)
+		setDraw(pdf, ink)
+		pdf.SetLineWidth(cozyPillLine)
+		pdf.SetLineJoinStyle("round")
+		pdf.Polygon(pts, "FD")
+		return
+	}
+	setFill(pdf, tone.colours().Label)
+	pdf.Polygon(pts, "F")
+}
+
+// cozyCellLine is the border width of Cozy day cells and table cards.
+const cozyCellLine = 0.34
+
+// cozyCell paints a day cell or card b with corners of radius r: its
+// border in line, dashed when dashed, over fill if fill is not nil.
+func cozyCell(pdf *pdfDoc, b Box, r float64, line rgb, fill *rgb, dashed bool) {
+	defer saveGState(pdf).restore(pdf)
+	setDraw(pdf, line)
+	pdf.SetLineWidth(cozyCellLine)
+	style := "D"
+	if fill != nil {
+		setFill(pdf, *fill)
+		style = "FD"
+	}
+	if dashed {
+		pdf.SetDashPattern([]float64{cozyDash, cozyDashSpace}, 0)
+	}
+	roundedRect(pdf, b, r, style)
+}
+
+// cozyTopFill fills b in c with its top corners rounded to r: a header row
+// inside a rounded card.
+func cozyTopFill(pdf *pdfDoc, b Box, r float64, c rgb) {
+	defer saveGState(pdf).restore(pdf)
+	setFill(pdf, c)
+	r = max(0, min(r, b.W/2, b.H/2))
+	roundedRect(pdf, b, r, "F")
+	pdf.Rect(b.X, b.Y+r, b.W, b.H-r, "F")
+}
+
+// boxesMeet reports whether a and b share any area, give or take a
+// rounding error.
+func boxesMeet(a, b Box) bool {
+	return a.X < b.X+b.W-fitTolerance && b.X < a.X+a.W-fitTolerance &&
+		a.Y < b.Y+b.H-fitTolerance && b.Y < a.Y+a.H-fitTolerance
+}
