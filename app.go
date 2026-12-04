@@ -33,6 +33,7 @@ import (
 	"bujo-helper/internal/quotes"
 	"bujo-helper/internal/settings"
 	"bujo-helper/internal/sheet"
+	"bujo-helper/internal/userdirs"
 	"bujo-helper/internal/web"
 )
 
@@ -504,14 +505,14 @@ func sources(providers []media.Provider) []string {
 	return out
 }
 
-// DefaultOutputDir is <home>/Pictures/Covers, or "Covers" in the working
-// directory when the home directory is unknown.
+// DefaultOutputDir is Covers in the user's pictures folder, or "Covers" in
+// the working directory when the pictures folder is unknown.
 func (a *App) DefaultOutputDir() string {
-	home, err := os.UserHomeDir()
+	pictures, err := userdirs.Pictures()
 	if err != nil {
 		return "Covers"
 	}
-	return filepath.Join(home, "Pictures", "Covers")
+	return filepath.Join(pictures, "Covers")
 }
 
 // ImportCSV asks for a CSV file and returns its items as "Title, Creator"

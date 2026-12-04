@@ -32,6 +32,7 @@ import (
 	"bujo-helper/internal/quotes"
 	"bujo-helper/internal/settings"
 	"bujo-helper/internal/sheet"
+	"bujo-helper/internal/userdirs"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -494,11 +495,11 @@ func TestCatalogProvidersHaveDisplayNames(t *testing.T) {
 }
 
 func TestDefaultOutputDir(t *testing.T) {
-	home, err := os.UserHomeDir()
+	pictures, err := userdirs.Pictures()
 	if err != nil {
-		t.Skip("no home directory")
+		t.Skip("no pictures folder")
 	}
-	if got, want := NewApp().DefaultOutputDir(), filepath.Join(home, "Pictures", "Covers"); got != want {
+	if got, want := NewApp().DefaultOutputDir(), filepath.Join(pictures, "Covers"); got != want {
 		t.Errorf("DefaultOutputDir = %q, want %q", got, want)
 	}
 }
