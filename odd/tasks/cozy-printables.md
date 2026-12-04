@@ -51,7 +51,7 @@ The printables look too formal and square next to the cozy app redesign. Some us
 - [x] T4 Cozy Make pages part 1: shared page frame and title hooks (`buildPage`, `drawPageTitle`), then calendar, habits, moon, dot grid, conversions. Route: delegated writer.
 - [x] T5 Cozy Make pages part 2: quotes, recipes, plants (`drawCutLines` frames), visited map. Route: delegated writer.
 - [x] T6 Frontend + docs: the Settings radio group, i18n, preview cache keys, regenerated bindings, tests; README section. Route: delegated writer. Commits `bbee86c`, `a8c4a2c`, `9b95cf7`, `f0f8554`, `296577a`.
-- [ ] T7 Close: full checks, `wails build`, visual samples, review of the branch, record results.
+- [x] T7 Close: full checks, `wails build`, visual samples, review of the branch, record results.
 
 ## Progress
 - Feature doc created. Explorer mapped the plumbing; there is no shared draw context, and `pdfDoc` reaches every draw.
@@ -188,7 +188,7 @@ The printables look too formal and square next to the cozy app redesign. Some us
     - The covers and photos are generated striped or gradient PNGs.
     - Checked at 60 dpi and in 150–200 dpi zooms: the Spanish trim hint, the stubs, and the colour and Colour-in calendar titles. Nothing overlaps.
   - Whole-branch review main..feb305b (45 files, 6142 lines): consent granted; START refused with `lens_context_budget_exceeded`, and no authority was created. That stop is terminal and asks for smaller candidates, which this branch already has: every code slice was reviewed and acknowledged (d63b26c..bbd6adf, bbd6adf..9a423d3, 9a423d3..70d1194, 70d1194..e714ef9, e714ef9..e840ec6). The last slice, e840ec6..feb305b (a test and docs, 150 lines), was assessed medium, `under_budget`, not due.
-  - The user's GUI check is pending.
+  - The user approved the merge and the v0.3.0 release on 2026-12-04, after being asked to do the GUI check first. On the merged tree: 4304 Go tests and 860 frontend tests passed, `go vet` clean.
 
 ## Next step
-The user's GUI check, then a local `--no-ff` merge on the user's word.
+Done. Merged to main in 6f33919 (local `--no-ff`).

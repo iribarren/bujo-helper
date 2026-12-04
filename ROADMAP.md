@@ -852,3 +852,10 @@ Open items found during the reviews of Parts 1–3 (see the feature documents in
 - The kinds rail tooltips show above the row, not to the right as in the canvas.
 - Plain rose (#C25E63) is kept for decoration only: white text on it is 4.1:1, so primary buttons use a darker rose.
 - Engines that send no pointer events to disabled controls show no tooltip on them.
+
+## 43. [x] Cozy printables (6f33919)
+
+**Why:** the app had the "washi & ink" look, but the PDFs it made did not.
+
+**Done in branch `feat/cozy-printables`** (see `odd/tasks/cozy-printables.md`):
+- One Printable style setting, Classic (default) or Cozy, for all Print covers formats and Make pages. Classic PDFs are unchanged.
