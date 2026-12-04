@@ -428,6 +428,7 @@ export namespace settings {
 	    print: PrintPrefs;
 	    pages: PagesPrefs;
 	    theme?: string;
+	    printStyle?: string;
 	    view: ViewPrefs;
 	    tourSeen?: boolean;
 	
@@ -446,6 +447,7 @@ export namespace settings {
 	        this.print = this.convertValues(source["print"], PrintPrefs);
 	        this.pages = this.convertValues(source["pages"], PagesPrefs);
 	        this.theme = source["theme"];
+	        this.printStyle = source["printStyle"];
 	        this.view = this.convertValues(source["view"], ViewPrefs);
 	        this.tourSeen = source["tourSeen"];
 	    }
@@ -512,6 +514,7 @@ export namespace sheet {
 	    CardDate: string;
 	    Credits: string;
 	    Fonts: string;
+	    Snip: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Labels(source);
@@ -525,6 +528,7 @@ export namespace sheet {
 	        this.CardDate = source["CardDate"];
 	        this.Credits = source["Credits"];
 	        this.Fonts = source["Fonts"];
+	        this.Snip = source["Snip"];
 	    }
 	}
 	export class Options {
@@ -577,6 +581,8 @@ export namespace sheet {
 	    PlantSoil: string;
 	    PlantNotes: string;
 	    Conversions: ConversionLabels;
+	    Snip: string;
+	    Trim: string;
 	    Language: string;
 	
 	    static createFrom(source: any = {}) {
@@ -604,6 +610,8 @@ export namespace sheet {
 	        this.PlantSoil = source["PlantSoil"];
 	        this.PlantNotes = source["PlantNotes"];
 	        this.Conversions = this.convertValues(source["Conversions"], ConversionLabels);
+	        this.Snip = source["Snip"];
+	        this.Trim = source["Trim"];
 	        this.Language = source["Language"];
 	    }
 	

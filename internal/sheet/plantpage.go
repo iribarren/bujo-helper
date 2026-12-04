@@ -407,7 +407,14 @@ func (o PlantsOptions) draw(pdf *pdfDoc, page Page, _ string, l lettering, label
 	m := plantMeasure{title: l.measure(pdf), text: pdfMeasure(pdf), italic: pdfItalicMeasure(pdf)}
 	for _, s := range o.sheets(page, l, m, labels) {
 		pdf.AddPage()
-		if err := o.drawSheet(pdf, s, l); err != nil {
+		draw := o.drawSheet
+		if pdf.cozy() {
+			if err := drawCozyCardSizePage(pdf, page, o.Size, l, cozyLooks[PlantsKind]); err != nil {
+				return err
+			}
+			draw = o.drawCozySheet
+		}
+		if err := draw(pdf, s, l); err != nil {
 			return err
 		}
 	}
@@ -428,7 +435,7 @@ func (o PlantsOptions) drawSheet(pdf *pdfDoc, s plantsSheet, l lettering) error 
 	drawCutLines(pdf, cuts)
 	for _, c := range s.Cards {
 		if c.Plate != (Box{}) {
-			if err := o.drawPlate(pdf, c); err != nil {
+			if _, err := o.drawPlate(pdf, c); err != nil {
 				return err
 			}
 		}
@@ -469,8 +476,9 @@ func containBox(b Box, ratio float64) Box {
 }
 
 // drawPlate draws card c's plate, read now, whole: as large as fits its
-// box with its aspect kept, centred (a plate is never cropped).
-func (o PlantsOptions) drawPlate(pdf *pdfDoc, c plantCard) error {
+// box with its aspect kept, centred (a plate is never cropped). It returns
+// the box the plate is drawn in.
+func (o PlantsOptions) drawPlate(pdf *pdfDoc, c plantCard) (Box, error) {
 	path := o.Plants[c.Plant-1].Image
 	fail := func(err error) error {
 		var pe *fs.PathError
@@ -481,23 +489,165 @@ func (o PlantsOptions) drawPlate(pdf *pdfDoc, c plantCard) error {
 	}
 	src, err := decodeImage(path)
 	if err != nil {
-		return fail(err)
+		return Box{}, fail(err)
 	}
 	b := src.Bounds()
 	if b.Dx() <= 0 || b.Dy() <= 0 {
-		return fail(errors.New("image has no size"))
+		return Box{}, fail(errors.New("image has no size"))
 	}
 	box := containBox(c.Plate, float64(b.Dx())/float64(b.Dy()))
 	img, err := encodePrinted(path, src, box.H, false)
 	if err != nil {
-		return fail(err)
+		return Box{}, fail(err)
 	}
 	name := fmt.Sprintf("plant-image-%d", c.Plant)
 	opts := fpdf.ImageOptions{ImageType: "JPG"}
 	pdf.RegisterImageOptionsReader(name, opts, bytes.NewReader(img.jpeg))
 	pdf.ImageOptions(name, box.X, box.Y, box.W, box.H, false, opts, 0, "")
 	if err := pdf.Error(); err != nil {
-		return fmt.Errorf("plant care cards plant %d image %s: %w", c.Plant, filepath.Base(path), err)
+		return Box{}, fmt.Errorf("plant care cards plant %d image %s: %w", c.Plant, filepath.Base(path), err)
+	}
+	return box, nil
+}
+
+// Cozy plant care card settings, mm.
+const (
+	plantTapeW     = 16.0 // tape across the top of the plate
+	plantTapeH     = 4.0
+	plantTapeDeg   = -4.0
+	plantTapeShare = 0.6 // of the plate's width the tape takes at most
+	plantLeafSize  = 4.0 // the leaves beside the name
+	plantPillPadX  = 1.0 // between a field label and its pill, left
+	plantPillPadR  = 0.8 // between a field label and its pill, right: less than recipeLabelRuleGap
+	plantPillPadY  = 0.4
+)
+
+// plantFieldTones are the tones of the light, water, soil and notes field
+// labels' pills, after the design's badges.
+var plantFieldTones = [...]cozyTone{toneButter, toneLavender, toneSage, toneRose}
+
+// cozyPlantDress is the Cozy dress of card c, the i-th of its page, of
+// size, its plate drawn in plate (zero for none), after the design's plant
+// card: tape across the top of the plate in the card's tone, sage leaves
+// either side of the name, and the field labels on pills in the design's
+// badge tones (butter light, lavender water, sage soil, rose notes), each
+// within the room the layout leaves around its label (short of the
+// writing line beside it). An ornament that would leave the card or meet
+// a text, a writing line or a back is left out.
+func cozyPlantDress(c plantCard, size string, plate Box, i int) cozyDress {
+	st := plantStyles[size]
+	var d cozyDress
+	field := 0
+	for _, t := range c.Texts {
+		if t.Part != plantLabel {
+			continue
+		}
+		b := Box{X: t.Box.X - plantPillPadX, Y: t.Box.Y - plantPillPadY, W: t.Box.W + plantPillPadX + plantPillPadR, H: t.Box.H + 2*plantPillPadY}
+		d.Backs = append(d.Backs, cozyBack{Box: b, Tone: plantFieldTones[field%len(plantFieldTones)]})
+		field++
+	}
+	var orns []cozyOrn
+	if plate != (Box{}) {
+		w := min(plantTapeW, plate.W*plantTapeShare)
+		orns = append(orns, tapeOrn(cozyTape{X: plate.X + plate.W/2, Y: plate.Y, W: w, H: plantTapeH, Deg: plantTapeDeg}, cozyTapeTone(i)))
+	}
+	if c.Title.Text != "" {
+		bandH := lineHeight(st.nameMax)
+		band := Box{X: c.Inner.X, Y: c.Title.Box.Y - (bandH-c.Title.Box.H)/2, W: c.Inner.W, H: bandH}
+		size := min(plantLeafSize, bandH)
+		orns = append(orns, cozyBeside(band, c.Title.Box,
+			[]cozyOrn{doodleOrn(cozyLeaf, size, toneSage, false)},
+			[]cozyOrn{doodleOrn(cozyLeafFlipped, size, toneSage, false)})...)
+	}
+	avoid := plantTextBoxes(c)
+	for _, b := range d.Backs {
+		avoid = append(avoid, b.Box)
+	}
+	d.Orns = cozyFree(orns, cozyCardRoom(c.Card), avoid)
+	return d
+}
+
+// plantTextBoxes are the boxes of the name, texts and writing lines of
+// card c (a writing line as a box as thick as the dotted line).
+func plantTextBoxes(c plantCard) []Box {
+	var out []Box
+	if c.Title.Text != "" {
+		out = append(out, c.Title.Box)
+	}
+	for _, t := range c.Texts {
+		out = append(out, t.Box)
+	}
+	for _, r := range c.Rules {
+		out = append(out, Box{X: r.X1, Y: r.Y - cozyDotWidth/2, W: r.X2 - r.X1, H: cozyDotWidth})
+	}
+	return out
+}
+
+// drawCozySheet draws s on the current page in the Cozy style: each card's
+// cut line as the kit's cut frame (none at page size), then each card's
+// plate, dress (see cozyPlantDress), dotted writing lines, name and
+// texts, the same text in the same places as drawSheet, in ink, muted or
+// their pill's dark ink.
+func (o PlantsOptions) drawCozySheet(pdf *pdfDoc, s plantsSheet, l lettering) error {
+	var cuts []Box
+	for _, c := range s.Cards {
+		if c.Cut {
+			cuts = append(cuts, c.Card)
+		}
+	}
+	drawCutLines(pdf, cuts)
+	for i, c := range s.Cards {
+		var plate Box
+		if c.Plate != (Box{}) {
+			b, err := o.drawPlate(pdf, c)
+			if err != nil {
+				return err
+			}
+			plate = b
+		}
+		d := cozyPlantDress(c, o.Size, plate, i)
+		d.draw(pdf, l.colourIn)
+		var rules []Line
+		for _, r := range c.Rules {
+			rules = append(rules, Line{X1: r.X1, Y1: r.Y, X2: r.X2, Y2: r.Y})
+		}
+		writeLines(pdf, rules...)
+		if c.Title.Text != "" {
+			pdf.SetTextColor(ink.R, ink.G, ink.B)
+			l.setFont(pdf, c.TitleSize)
+			l.text(pdf, c.Title.Box.X, baseline(c.Title.Box.Y, c.TitleSize), c.TitleSize, c.Title.Text)
+		}
+		field := 0
+		for _, t := range c.Texts {
+			colour, style := ink, ""
+			switch t.Part {
+			case plantScientific:
+				colour = muted
+			case plantLabel:
+				colour = d.Backs[field].Tone.colours().Ink
+				field++
+				if l.colourIn {
+					colour = ink
+				}
+			}
+			if t.Italic {
+				style = "I"
+			}
+			pdf.SetTextColor(colour.R, colour.G, colour.B)
+			pdf.SetFont(textFont, style, t.Size)
+			pdf.Text(t.Box.X, baseline(t.Box.Y, t.Size), t.Text)
+		}
+		drawOrns(pdf, d.Orns, l.colourIn)
 	}
 	return nil
+}
+
+// plantsEdge puts sage tape on the page frame's top edge near the right
+// corner and a sage leaf on its left side, low down.
+func plantsEdge(frame Box) []cozyOrn {
+	in := cozyFrameR + pageTapeW
+	return []cozyOrn{
+		edgeTape(frame, frame.X+frame.W-in, true, 5, toneSage),
+		edgeDoodle(frame, cozyLeaf, frame.Y+frame.H*0.84, true, toneSage),
+	}
 }

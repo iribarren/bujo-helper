@@ -1390,8 +1390,17 @@ func (a *App) preview(build func(io.Writer) error) (PreviewInfo, error) {
 	return PreviewInfo{URL: a.previews.Put(data), Pages: preview.PageCount(data)}, nil
 }
 
-// withLabels returns opts with the stub, card and credits page labels in
-// the UI language.
+// printStyle returns the saved printable style; it reads the settings
+// live, so a style saved in the UI applies to the next preview or export.
+func (a *App) printStyle() string {
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	return a.settings.PrintStyle
+}
+
+// withLabels returns opts with the stub, card and credits page labels and
+// the Cozy snip hint in the UI language, and the printable style of the
+// settings.
 func (a *App) withLabels(opts sheet.Options) sheet.Options {
 	opts.Labels = sheet.Labels{
 		Admit:    a.t("pdf.stubAdmit"),
@@ -1400,7 +1409,9 @@ func (a *App) withLabels(opts sheet.Options) sheet.Options {
 		CardDate: a.t("pdf.cardDate"),
 		Credits:  a.t("pdf.credits"),
 		Fonts:    a.t("pdf.fonts"),
+		Snip:     a.t("pdf.snip"),
 	}
+	opts.Style = a.printStyle()
 	return opts
 }
 
@@ -1408,7 +1419,9 @@ func (a *App) withLabels(opts sheet.Options) sheet.Options {
 // weekday names, moon marks, the visited map's title and caption, the habit
 // tracker's title, the quote cards' title and Wikiquote credit, the recipe
 // card words, the plant care card field labels, the kitchen conversion
-// chart's words) and the language of country names in the UI language.
+// chart's words, the Cozy snip and trim hints) and the language of
+// country names in the UI language,
+// and the printable style of the settings.
 func (a *App) withPageLabels(page sheet.PageSettings) sheet.PageSettings {
 	page.Labels = sheet.PageLabels{
 		Months:       strings.Split(a.t("pdf.months"), ","),
@@ -1443,8 +1456,11 @@ func (a *App) withPageLabels(page sheet.PageSettings) sheet.PageSettings {
 			FanOven:     a.t("pdf.conversionFanOven"),
 			Ingredients: strings.Split(a.t("pdf.conversionIngredients"), ","),
 		},
+		Snip:     a.t("pdf.snip"),
+		Trim:     a.t("pdf.trim"),
 		Language: string(a.language()),
 	}
+	page.Style = a.printStyle()
 	return page
 }
 

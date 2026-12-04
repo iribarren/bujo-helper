@@ -238,8 +238,15 @@ type conversionHeading struct {
 type conversionsSheet struct {
 	Headings []conversionHeading
 	Tables   []Box
-	Fills    []Box
+	Fills    []conversionsFill
 	Grid     gridSheet
+}
+
+// conversionsFill is the light fill of a table's header row: Table is the
+// table's index in Tables and Box the row.
+type conversionsFill struct {
+	Table int
+	Box   Box
 }
 
 // sheet lays out the four tables two by two in the space below the title
@@ -306,7 +313,7 @@ func (o ConversionsOptions) sheet(page Page, l lettering, lm, tm measureFunc, la
 		s.Tables = append(s.Tables, table)
 		s.Grid.Boxes = append(s.Grid.Boxes, table)
 		if len(t.Header) > 0 && !l.colourIn {
-			s.Fills = append(s.Fills, Box{X: x, Y: table.Y, W: colW, H: rowH})
+			s.Fills = append(s.Fills, conversionsFill{Table: i, Box: Box{X: x, Y: table.Y, W: colW, H: rowH}})
 		}
 		for r, row := range rows {
 			rowY := table.Y + float64(r)*rowH
@@ -358,10 +365,13 @@ func (o ConversionsOptions) draw(pdf *pdfDoc, page Page, title string, l letteri
 	}
 	s := o.sheet(page, l, l.measure(pdf), pdfMeasure(pdf), labels)
 	pdf.AddPage()
+	if pdf.cozy() {
+		return drawCozyConversions(pdf, page, title, l, s)
+	}
 	drawPageTitle(pdf, page, title, l)
 	pdf.SetFillColor(conversionsFillGrey, conversionsFillGrey, conversionsFillGrey)
-	for _, b := range s.Fills {
-		pdf.Rect(b.X, b.Y, b.W, b.H, "F")
+	for _, f := range s.Fills {
+		pdf.Rect(f.Box.X, f.Box.Y, f.Box.W, f.Box.H, "F")
 	}
 	drawGridSheet(pdf, s.Grid)
 	pdf.SetTextColor(titleGrey, titleGrey, titleGrey)
@@ -371,4 +381,81 @@ func (o ConversionsOptions) draw(pdf *pdfDoc, page Page, title string, l letteri
 		l.text(pdf, x, baseline(h.Box.Y+h.Box.H-lineHeight(h.Size), h.Size), h.Size, h.Text)
 	}
 	return pdf.Error()
+}
+
+// Cozy kitchen conversions settings, mm.
+const (
+	conversionsCardR   = 2.5 // a table card's corners
+	conversionsPillPad = 2.5 // between a heading and the sides of its pill
+)
+
+// conversionsTones are the tones of the four tables' pills and header
+// rows, in turn.
+var conversionsTones = [...]cozyTone{toneLavender, toneSage, toneRose, toneButter}
+
+// drawCozyConversions draws the page laid out as s in the Cozy style on
+// the page just added: the page frame and title (see drawCozyPage), each
+// table as a card with a rounded light border and its header row in its
+// tone's light colour (left out in Colour-in), dotted rules between rows,
+// and each heading on a pastel pill in its table's tone, the same text in
+// the same places.
+func drawCozyConversions(pdf *pdfDoc, page Page, title string, l lettering, s conversionsSheet) error {
+	if err := drawCozyPage(pdf, page, title, l, cozyLooks[ConversionsKind]); err != nil {
+		return err
+	}
+	for _, f := range s.Fills {
+		cozyTopFill(pdf, f.Box, conversionsCardR, conversionsTones[f.Table%len(conversionsTones)].colours().Label)
+	}
+	for _, t := range s.Tables {
+		cozyCell(pdf, t, conversionsCardR, cellLine, nil, false)
+	}
+	var rules []Line
+	for _, r := range s.Grid.Lines {
+		rules = append(rules, Line{X1: r.X1, Y1: r.Y, X2: r.X2, Y2: r.Y})
+	}
+	writeLines(pdf, rules...)
+	drawTexts(pdf, ink, s.Grid.Texts...)
+	for i, h := range s.Headings {
+		tone := conversionsTones[i%len(conversionsTones)]
+		l.setFont(pdf, h.Size)
+		w := pdf.GetStringWidth(h.Text)
+		cozyPill(pdf, conversionsPill(h, w), tone, l.colourIn)
+		c := tone.colours().Ink
+		if l.colourIn {
+			c = ink
+		}
+		pdf.SetTextColor(c.R, c.G, c.B)
+		l.setFont(pdf, h.Size)
+		x := h.Box.X + (h.Box.W-w)/2
+		l.text(pdf, x, baseline(h.Box.Y+h.Box.H-lineHeight(h.Size), h.Size), h.Size, h.Text)
+	}
+	return pdf.Error()
+}
+
+// conversionsPill is the pill behind heading h, its text w wide: the
+// text's line box, conversionsPillPad wider each side, within the column.
+func conversionsPill(h conversionHeading, w float64) Box {
+	pw := min(w+2*conversionsPillPad, h.Box.W)
+	lh := lineHeight(h.Size)
+	return Box{X: h.Box.X + (h.Box.W-pw)/2, Y: h.Box.Y + h.Box.H - lh, W: pw, H: lh}
+}
+
+// conversionsTitleDeco sets a rose heart left of a kitchen conversions
+// title and a butter sparkle right of it, then sage and butter tape
+// beyond them, as far as the band has room.
+func conversionsTitleDeco(t pageTitle) cozyTitleDeco {
+	left := []cozyOrn{
+		doodleOrn(cozyHeart, titleDoodle, toneRose, false),
+		tapeOrn(cozyTape{W: titleTapeW, H: titleTapeH, Deg: -6}, toneSage),
+	}
+	right := []cozyOrn{
+		doodleOrn(cozySparkle, titleDoodle, toneButter, false),
+		tapeOrn(cozyTape{W: titleTapeW, H: titleTapeH, Deg: 6}, toneButter),
+	}
+	return cozyTitleDeco{Orns: cozyBeside(t.Band, t.Text, left, right)}
+}
+
+// conversionsEdge puts a sage leaf on the frame's left side, low down.
+func conversionsEdge(frame Box) []cozyOrn {
+	return []cozyOrn{edgeDoodle(frame, cozyLeaf, frame.Y+frame.H*0.84, true, toneSage)}
 }

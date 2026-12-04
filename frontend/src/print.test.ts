@@ -203,6 +203,10 @@ describe('sizePerPageOf with a crop mode', () => {
 });
 
 describe('Print covers tab', () => {
+    // The saved printable style (Settings), as main.ts hands it over.
+    let printStyle = '';
+    let printTab: ReturnType<typeof initPrint>;
+
     function el<T extends HTMLElement>(id: string): T {
         const node = document.getElementById(id);
         if (!node) throw new Error(`missing #${id}`);
@@ -222,7 +226,9 @@ describe('Print covers tab', () => {
             mediaType: () => 'books',
             // No debounce: the preview tests cover it.
             previewDelay: 0,
+            printStyle: () => printStyle,
         });
+        printTab = tab;
         await vi.waitFor(() => expect(el<HTMLSelectElement>('print-format').options.length).toBe(formatList.length));
         tab.activate();
         await vi.waitFor(() => expect(el('gallery').children.length).toBe(coverList.length));
@@ -601,6 +607,33 @@ describe('Print covers tab', () => {
                 expect(vi.mocked(PreviewPDF).mock.calls.length).toBe(shown);
             } finally {
                 await useLanguage('en');
+            }
+        });
+
+        it('renders again when the printable style changes, only while the preview is shown', async () => {
+            // Go reads the style from the saved settings, not the options.
+            viewRadio('preview').click();
+            paperRadio('a5').click();
+            await vi.waitFor(() => expect(lastPreviewPDF()[1].paper).toBe('a5'));
+            const before = vi.mocked(PreviewPDF).mock.calls.length;
+            try {
+                printTab.refreshPreview();
+                await pause();
+                expect(vi.mocked(PreviewPDF).mock.calls.length).toBe(before);
+
+                printStyle = 'cozy';
+                printTab.refreshPreview();
+                await vi.waitFor(() => expect(vi.mocked(PreviewPDF).mock.calls.length).toBe(before + 1));
+                expect(lastPreviewPDF()[1]).not.toHaveProperty('style');
+
+                viewRadio('gallery').click();
+                const shown = vi.mocked(PreviewPDF).mock.calls.length;
+                printStyle = '';
+                printTab.refreshPreview();
+                await pause();
+                expect(vi.mocked(PreviewPDF).mock.calls.length).toBe(shown);
+            } finally {
+                printStyle = '';
             }
         });
 

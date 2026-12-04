@@ -594,7 +594,14 @@ func (o RecipesOptions) draw(pdf *pdfDoc, page Page, _ string, l lettering, labe
 	}
 	for _, s := range o.sheets(page, l, l.measure(pdf), pdfMeasure(pdf), labels) {
 		pdf.AddPage()
-		if err := o.drawSheet(pdf, s, l); err != nil {
+		draw := o.drawSheet
+		if pdf.cozy() {
+			if err := drawCozyCardSizePage(pdf, page, o.Size, l, cozyLooks[RecipesKind]); err != nil {
+				return err
+			}
+			draw = o.drawCozySheet
+		}
+		if err := draw(pdf, s, l); err != nil {
 			return err
 		}
 	}
@@ -643,8 +650,15 @@ func (o RecipesOptions) drawSheet(pdf *pdfDoc, s recipesSheet, l lettering) erro
 }
 
 // drawCutLines draws a dashed cut line around each of cards, in the quote
-// cards' cut line style, and restores solid lines; none draws nothing.
+// cards' cut line style, and restores solid lines; none draws nothing. In
+// Cozy each is the kit's dashed rounded cut frame.
 func drawCutLines(pdf *pdfDoc, cards []Box) {
+	if pdf.cozy() {
+		for _, b := range cards {
+			cozyFrame(pdf, b, cozyFrameR)
+		}
+		return
+	}
 	if len(cards) == 0 {
 		return
 	}
@@ -677,4 +691,209 @@ func (o RecipesOptions) drawPhoto(pdf *pdfDoc, c recipeCard) error {
 		return fmt.Errorf("recipe cards recipe %d photo %s: %w", c.Recipe, filepath.Base(path), err)
 	}
 	return nil
+}
+
+// drawCozyCardSizePage dresses a Cozy page of recipe or plant cards of
+// size: at page size the one card fills the content area, so the page
+// gets the page frame and look's frame ornaments (see drawCozyPage);
+// smaller cards have their own cut frames, so the page gets only the snip
+// hint (see drawCozyCardsPage). These pages have no title.
+func drawCozyCardSizePage(pdf *pdfDoc, page Page, size string, l lettering, look cozyPageLook) error {
+	if size == RecipesPage {
+		return drawCozyPage(pdf, page, "", l, look)
+	}
+	return drawCozyCardsPage(pdf, page, "", l, look)
+}
+
+// Cozy recipe card settings, mm.
+const (
+	recipeTapeW       = 9.0 // tape across the photo's top corners
+	recipeTapeH       = 3.0
+	recipeTapeDeg     = 32.0
+	recipeTapeIn      = 2.0 // from a photo corner to its tape's centre, across
+	recipeTapeDown    = 1.2 // from a photo corner to its tape's centre, down
+	recipeSparkle     = 4.0 // right of the title
+	recipeHeartSize   = 3.0 // the heart divider
+	recipeDividerLine = 5.0 // the dotted line each side of the heart
+	recipeDividerGap  = 1.2 // between the heart and its lines
+	recipePillPadX    = 1.5 // between a heading or the meta line and its pill
+	recipePillPadY    = 0.4
+	recipeNumberPadX  = 0.5 // between a step number and its pill
+	recipeNumberShare = 0.9 // of the line height a step number's pill takes
+	recipeCheckShare  = 0.6 // of the line height a checkbox takes at most
+	recipeCheckPad    = 0.5 // a checkbox past its bullet's sides, at most
+)
+
+// cozyRecipeDress is the Cozy dress of card c, the i-th of its page, of
+// size, after the design's recipe card: the meta line on a lavender pill,
+// the ingredients heading on a sage one and the method heading on a rose
+// one; the steps' numbers on rose pills and the ingredients' bullets as
+// sage checkboxes, each within its marker's room; tape on the photo's top
+// left corner and its top right one (its bottom right one when the meta
+// line is in the way); a butter sparkle right of the title; and a
+// rose heart between two dotted lines at the foot of the card. The backs
+// keep to the room the layout leaves around their labels; an ornament
+// that would leave the card or meet a text, the photo (tape excepted), a
+// writing line, a back or an ornament before it is left out. backOf
+// holds, for each text of the card, the index of its back in d.Backs, or
+// -1 when it has none, so the drawer pairs each label with its own back.
+// The lines returned are the heart's dotted lines, none without the heart.
+func cozyRecipeDress(c recipeCard, size string, i int) (cozyDress, []int, []Line) {
+	st := recipeStyles[size]
+	var d cozyDress
+	backOf := make([]int, len(c.Texts))
+	for k, t := range c.Texts {
+		backOf[k] = len(d.Backs)
+		switch {
+		case t.Part == recipeMeta && c.Recipe > 0:
+			d.Backs = append(d.Backs, cozyBack{Box: cozyLabelBack(t.Box, recipePillPadX, recipePillPadY), Tone: toneLavender})
+		case t.Part == recipeHeading:
+			tone := toneSage
+			if t.Box.X > c.Inner.X+fitTolerance {
+				tone = toneRose
+			}
+			d.Backs = append(d.Backs, cozyBack{Box: cozyLabelBack(t.Box, recipePillPadX, recipePillPadY), Tone: tone})
+		case t.Part == recipeNumber:
+			h := t.Box.H * recipeNumberShare
+			d.Backs = append(d.Backs, cozyBack{Box: Box{X: t.Box.X - recipeNumberPadX, Y: t.Box.Y + (t.Box.H-h)/2, W: t.Box.W + 2*recipeNumberPadX, H: h}, Tone: toneRose})
+		case t.Part == recipeBullet:
+			s := min(t.Box.H*recipeCheckShare, t.Box.W+2*recipeCheckPad)
+			d.Checks = append(d.Checks, Box{X: t.Box.X + (t.Box.W-s)/2, Y: t.Box.Y + (t.Box.H-s)/2, W: s, H: s})
+		}
+		if backOf[k] == len(d.Backs) {
+			backOf[k] = -1
+		}
+	}
+
+	var orns, right []cozyOrn
+	if p := c.Photo; p != (Box{}) {
+		tape := func(x, y, deg float64, tone cozyTone) cozyOrn {
+			return tapeOrn(cozyTape{X: x, Y: y, W: recipeTapeW, H: recipeTapeH, Deg: deg}, tone)
+		}
+		orns = append(orns, tape(p.X+recipeTapeIn, p.Y+recipeTapeDown, -recipeTapeDeg, cozyTapeTone(i)))
+		// The second tape goes on the top right corner or, when the meta
+		// line is in its way there, on the bottom right one.
+		right = []cozyOrn{
+			tape(p.X+p.W-recipeTapeIn, p.Y+recipeTapeDown, recipeTapeDeg, cozyTapeTone(i+1)),
+			tape(p.X+p.W-recipeTapeIn, p.Y+p.H-recipeTapeDown, -recipeTapeDeg, cozyTapeTone(i+1)),
+		}
+	}
+	if c.Title.Text != "" {
+		band := Box{X: c.Inner.X, Y: c.Inner.Y, W: c.Inner.W, H: lineHeight(st.titleMax)}
+		orns = append(orns, cozyBeside(band, c.Title.Box, nil, []cozyOrn{doodleOrn(cozySparkle, min(recipeSparkle, band.H), toneButter, false)})...)
+	}
+	heart := doodleOrn(cozyHeart, recipeHeartSize, toneRose, false).at(c.Inner.X+c.Inner.W/2, c.Inner.Y+c.Inner.H-recipeHeartSize/2)
+	// The divider is checked as one piece: the heart and its lines.
+	half := recipeHeartSize/2 + recipeDividerGap + recipeDividerLine
+	divider := tapeOrn(cozyTape{X: heart.Spot.X, Y: heart.Spot.Y, W: 2 * half, H: recipeHeartSize}, toneRose)
+
+	avoid := recipeTextBoxes(c)
+	for _, b := range d.Backs {
+		avoid = append(avoid, b.Box)
+	}
+	avoid = append(avoid, d.Checks...)
+	room := cozyCardRoom(c.Card)
+	d.Orns = cozyFree(orns, room, avoid)
+	for _, o := range d.Orns {
+		avoid = append(avoid, o.box())
+	}
+	for _, o := range right {
+		if len(cozyFree([]cozyOrn{o}, room, avoid)) == 1 {
+			d.Orns = append(d.Orns, o)
+			avoid = append(avoid, o.box())
+			break
+		}
+	}
+	if c.Photo != (Box{}) {
+		avoid = append(avoid, c.Photo)
+	}
+	var lines []Line
+	if len(cozyFree([]cozyOrn{divider}, room, avoid)) == 1 {
+		d.Orns = append(d.Orns, heart)
+		x, y := heart.Spot.X, heart.Spot.Y
+		in := recipeHeartSize/2 + recipeDividerGap
+		lines = []Line{{X1: x - half, Y1: y, X2: x - in, Y2: y}, {X1: x + in, Y1: y, X2: x + half, Y2: y}}
+	}
+	return d, backOf, lines
+}
+
+// recipeTextBoxes are the boxes of the title, texts and writing lines of
+// card c (a writing line as a box as thick as the dotted line).
+func recipeTextBoxes(c recipeCard) []Box {
+	var out []Box
+	if c.Title.Text != "" {
+		out = append(out, c.Title.Box)
+	}
+	for _, t := range c.Texts {
+		out = append(out, t.Box)
+	}
+	for _, r := range c.Rules {
+		out = append(out, Box{X: r.X1, Y: r.Y - cozyDotWidth/2, W: r.X2 - r.X1, H: cozyDotWidth})
+	}
+	return out
+}
+
+// drawCozySheet draws s on the current page in the Cozy style: each card's
+// cut line as the kit's cut frame (none at page size), then each card's
+// photo, dress (see cozyRecipeDress), dotted writing lines, title and
+// texts, the same text in the same places as drawSheet, but with the
+// bullets drawn as checkboxes, and the texts in ink, muted or their
+// pill's dark ink.
+func (o RecipesOptions) drawCozySheet(pdf *pdfDoc, s recipesSheet, l lettering) error {
+	var cuts []Box
+	for _, c := range s.Cards {
+		if c.Cut {
+			cuts = append(cuts, c.Card)
+		}
+	}
+	drawCutLines(pdf, cuts)
+	for i, c := range s.Cards {
+		if c.Photo != (Box{}) {
+			if err := o.drawPhoto(pdf, c); err != nil {
+				return err
+			}
+		}
+		d, backOf, divider := cozyRecipeDress(c, o.Size, i)
+		d.draw(pdf, l.colourIn)
+		var rules []Line
+		for _, r := range c.Rules {
+			rules = append(rules, Line{X1: r.X1, Y1: r.Y, X2: r.X2, Y2: r.Y})
+		}
+		writeLines(pdf, append(rules, divider...)...)
+		if c.Title.Text != "" {
+			pdf.SetTextColor(ink.R, ink.G, ink.B)
+			l.setFont(pdf, c.TitleSize)
+			l.text(pdf, c.Title.Box.X, baseline(c.Title.Box.Y, c.TitleSize), c.TitleSize, c.Title.Text)
+		}
+		for k, t := range c.Texts {
+			if t.Part == recipeBullet {
+				continue
+			}
+			colour := ink
+			if t.Part == recipeMeta {
+				colour = muted
+			}
+			if b := backOf[k]; b >= 0 {
+				colour = d.Backs[b].Tone.colours().Ink
+			}
+			if l.colourIn && colour != muted {
+				colour = ink
+			}
+			pdf.SetTextColor(colour.R, colour.G, colour.B)
+			pdf.SetFont(textFont, "", t.Size)
+			pdf.Text(t.Box.X, baseline(t.Box.Y, t.Size), t.Text)
+		}
+		drawOrns(pdf, d.Orns, l.colourIn)
+	}
+	return nil
+}
+
+// recipesEdge puts rose tape on the page frame's top edge near the left
+// corner and a butter heart on its right side, low down.
+func recipesEdge(frame Box) []cozyOrn {
+	in := cozyFrameR + pageTapeW
+	return []cozyOrn{
+		edgeTape(frame, frame.X+in, true, -5, toneRose),
+		edgeDoodle(frame, cozyHeart, frame.Y+frame.H*0.84, false, toneButter),
+	}
 }

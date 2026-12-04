@@ -151,17 +151,18 @@ func drawHeader(pdf *pdfDoc, l lettering, band Box, line headerLine) {
 	l.text(pdf, x, baseline(top, line.Size), line.Size, line.Text)
 }
 
-// buildFullPage draws full pages of covers on page: header, if not empty,
-// centred on every page in the lettering l, and the covers below it in the
-// grid NewFullPageGrid derives for their count, without borders.
-func buildFullPage(page Page, paths []string, ratios []float64, header string, l lettering) (*pdfDoc, error) {
+// buildFullPage draws on pdf full pages of covers on page: header, if not
+// empty, centred on every page in the lettering l, and the covers below it
+// in the grid NewFullPageGrid derives for their count, without borders; in
+// Cozy, inside a page frame (see drawCozyPageTop).
+func buildFullPage(pdf *pdfDoc, page Page, paths []string, ratios []float64, header string, l lettering) error {
 	grid, err := NewFullPageGrid(page, len(paths), header != "")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	pages, err := grid.Layout(ratios)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var boxes []Box
 	for _, p := range pages {
@@ -169,16 +170,15 @@ func buildFullPage(page Page, paths []string, ratios []float64, header string, l
 	}
 	images, err := printImages(paths, boxes, false)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	pdf := newPDF(page)
 	band, hasHeader := fullPageHeaderBox(grid, header != "")
 	var line headerLine
 	if hasHeader {
 		// The header is the only text: only its font is embedded.
 		if err := l.add(pdf); err != nil {
-			return nil, err
+			return err
 		}
 		line = fitHeader(pdf, l, header, band.W)
 	}
@@ -187,16 +187,91 @@ func buildFullPage(page Page, paths []string, ratios []float64, header string, l
 	i := 0
 	for _, p := range pages {
 		pdf.AddPage()
-		drawHeader(pdf, l, band, line)
+		if pdf.cozy() {
+			drawCozyPageTop(pdf, page, l, band, line)
+		} else {
+			drawHeader(pdf, l, band, line)
+		}
 		for _, box := range p {
 			name := fmt.Sprintf("cover-%d", i)
 			pdf.RegisterImageOptionsReader(name, imgOpts, bytes.NewReader(images[i].jpeg))
 			pdf.ImageOptions(name, box.X, box.Y, box.W, box.H, false, imgOpts, 0, "")
 			if err := pdf.Error(); err != nil {
-				return nil, fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
+				return fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
 			}
 			i++
 		}
 	}
-	return pdf, nil
+	return nil
+}
+
+// Cozy full page and checklist settings, mm.
+const (
+	// cozyPageInset is how far the page frame runs from the page edges:
+	// inside the MinMargin margins, so it never meets the covers, rows or
+	// header, which keep MinMargin clear.
+	cozyPageInset   = 5.0
+	headerTapeW     = 14.0
+	headerTapeH     = 4.0
+	headerTapeDeg   = -5.0
+	headerSparkSize = 5.0
+	headerOrnGap    = 3.0 // between the header text and an ornament
+)
+
+// cozyPageFrame is the box of the page frame of a Cozy full page or
+// checklist on page.
+func cozyPageFrame(page Page) Box {
+	return Box{X: cozyPageInset, Y: cozyPageInset, W: page.Width - 2*cozyPageInset, H: page.Height - 2*cozyPageInset}
+}
+
+// drawCozyPageTop draws what a Cozy full page or checklist has above its
+// covers or rows: the dashed rounded page frame, the header as drawHeader
+// draws it, and beside the header, when there is room in its band, washi
+// tape on the left and a sparkle on the right (see cozyHeaderOrnaments).
+// In Colour-in they are outlines.
+func drawCozyPageTop(pdf *pdfDoc, page Page, l lettering, band Box, line headerLine) {
+	cozyFrame(pdf, cozyPageFrame(page), cozyFrameR)
+	drawHeader(pdf, l, band, line)
+	if line.Text == "" {
+		return
+	}
+	l.setFont(pdf, line.Size)
+	o := cozyHeaderOrnaments(band, pdf.GetStringWidth(line.Text))
+	if !o.Fits {
+		return
+	}
+	o.Tape.draw(pdf, toneLavender, l.colourIn)
+	o.Sparkle.draw(pdf, cozySparkle, toneButter, l.colourIn)
+}
+
+// cozyHeaderDeco is where the ornaments beside a header go.
+type cozyHeaderDeco struct {
+	Tape    cozyTape // left of the header text
+	Sparkle cozySpot // right of it
+	Fits    bool     // whether both fit in the header band
+}
+
+// cozyHeaderOrnaments places the tape and sparkle beside a header textW
+// wide, centred in band as drawHeader centres it: headerOrnGap from the
+// text, centred down the band. Fits is false when either would leave the
+// band.
+func cozyHeaderOrnaments(band Box, textW float64) cozyHeaderDeco {
+	midY := band.Y + band.H/2
+	left := band.X + (band.W-textW)/2
+	right := left + textW
+	tape := cozyTape{Y: midY, W: headerTapeW, H: headerTapeH, Deg: headerTapeDeg}
+	tape.X = left - headerOrnGap - tape.bounds().W/2
+	o := cozyHeaderDeco{
+		Tape:    tape,
+		Sparkle: cozySpot{X: right + headerOrnGap + headerSparkSize/2, Y: midY, Size: headerSparkSize},
+	}
+	o.Fits = boxInside(o.Tape.bounds(), band) && boxInside(o.Sparkle.box(), band)
+	return o
+}
+
+// boxInside reports whether b lies inside outer, give or take a rounding
+// error.
+func boxInside(b, outer Box) bool {
+	return b.X >= outer.X-fitTolerance && b.Y >= outer.Y-fitTolerance &&
+		b.X+b.W <= outer.X+outer.W+fitTolerance && b.Y+b.H <= outer.Y+outer.H+fitTolerance
 }

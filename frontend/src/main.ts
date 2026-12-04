@@ -181,6 +181,11 @@ let mediaTypes: main.MediaTypeInfo[] = [];
 let settingsDialog: SettingsDialog | undefined;
 let printSheet: PrintSheet | undefined;
 let pagesTab: PagesTab | undefined;
+// savedPrintStyle is the saved printable style ("" for Classic, "cozy"):
+// the one read at startup, then the one Settings loads or saves. It keys
+// the Print covers and Make pages previews; Go prints with it.
+let savedPrintStyle = '';
+const printStyle = () => savedPrintStyle;
 // The sections and list items the user shows (Settings); every one until
 // the settings are read.
 let view: View;
@@ -1068,6 +1073,7 @@ async function init() {
     // The saved view, before the tabs show: with Download hidden the app
     // opens on Print covers, which loads its folder once it is known.
     applyView(startSettings?.view);
+    savedPrintStyle = startSettings?.printStyle ?? '';
     // On a language change: static markup first, then each module's text.
     onLangChange(() => applyDom(document));
     onLangChange(relabel);
@@ -1076,6 +1082,11 @@ async function init() {
         onChange: () => {
             updateKeyTip();
             applyView(settingsDialog?.view());
+            // Go prints in the saved printable style: a new one redraws
+            // the previews.
+            savedPrintStyle = settingsDialog?.printStyle() ?? savedPrintStyle;
+            printSheet?.refreshPreview();
+            pagesTab?.refreshPreview();
         },
     });
     initBGGLogo(ui.bggLogo);
@@ -1096,6 +1107,7 @@ async function init() {
         savedPrefs: startSettings?.print,
         view,
         goToDownload: () => tabs.select('download', true),
+        printStyle,
     });
     pagesTab = initPages({
         // Where Print covers exports too.
@@ -1104,6 +1116,7 @@ async function init() {
         hideError,
         savedPrefs: startSettings?.pages,
         view,
+        printStyle,
     });
     try {
         mediaTypes = await MediaTypes();

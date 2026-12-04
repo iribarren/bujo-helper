@@ -1058,6 +1058,17 @@ Limits: at most 50 plants; a name of up to 100 characters; light, water and soil
 
 The cards have their own cut lines, so the cut mode does not apply.
 
+## Printable style
+
+**Settings → General → Printable style** picks how everything you print looks, in [Print sheet](#print-sheet) and [Make pages](#generated-pages) alike:
+
+- **Classic** (the default): the plain look, grey cut lines and square boxes. Classic PDFs are exactly what they were before the setting existed.
+- **Cozy**: the "washi & ink" look of the app. Each piece gets a dashed, rounded cut frame, strips of washi tape, small doodles (sparkles, hearts, stars, flowers, leaves, moons), pastel pills behind labels and headings, and dotted writing lines. A scissors hint in the handwritten Patrick Hand font says where to cut: "snip along the dashes" at the foot of a print sheet or a page of cards, "trim to your journal along the dashes" on the frame of every other page (in Spanish, "recorta por la línea discontinua" and "recorta a la medida de tu cuaderno por la línea discontinua").
+
+Cozy never moves anything: the boxes, text, page count and cards per page are the same as in Classic. Ornaments keep clear of text (one that would not fit is left out); only washi tape may cross the edge of a photo it holds down. Titles keep the chosen [lettering font](#lettering) and the body text the Go font. With [Colour-in](#colour-in), the ornaments print as outlines with white fills (the tape hatched), ready to colour by hand. Full page and checklist sheets get a frame inside the margins but no scissors hint; covers printed with Bleed or no cut line, and the credits pages, look the same in both styles.
+
+When a Cozy sheet prints the scissors hint, Patrick Hand is embedded, so the [credits page](#credits-page) names it in its **Fonts** section. The previews follow the setting as soon as you click **Save**. Saved as `"printStyle"`: `""` (Classic, also for a missing or unknown value) or `"cozy"`.
+
 ## Lettering
 
 Headers, titles and quote card text can print in one of ten bundled lettering fonts instead of the plain Go sans, and as hollow outlines to colour in by hand, the way bubble letters drawn with a pen are coloured. The controls sit in the **Lettering** fieldset of [Print sheet](#print-sheet) (for **Full page**, **Checklist** and **Review cards**) and [Make pages](#generated-pages) (every page kind).
@@ -1185,11 +1196,12 @@ To add a language, add a dictionary next to `frontend/src/i18n/en.ts` (the compi
 
 ## Theme and sections shown
 
-**Settings** (the sliders button in the header) is a dotted paper card with three notebook tabs: **General** (language, theme and sections shown), **API keys** (TMDB, IGDB, BHL and BoardGameGeek) and **About** (fonts and credits). **Save** saves every tab at once. Settings opens by itself on the app's first run on a computer (once: closing it without saving counts), and the [quick tour](#quick-tour) follows when it closes; the tip that suggests a key opens it on **API keys**. Each key field has an eye button (**Show key**) that shows or hides what you typed.
+**Settings** (the sliders button in the header) is a dotted paper card with three notebook tabs: **General** (language, theme, [printable style](#printable-style) and sections shown), **API keys** (TMDB, IGDB, BHL and BoardGameGeek) and **About** (fonts and credits). **Save** saves every tab at once. Settings opens by itself on the app's first run on a computer (once: closing it without saving counts), and the [quick tour](#quick-tour) follows when it closes; the tip that suggests a key opens it on **API keys**. Each key field has an eye button (**Show key**) that shows or hides what you typed.
 
 The theme and the sections shown are in **General** and apply as soon as you click **Save**.
 
 - **Theme**: **System** (the default) follows the system's light or dark setting; **Light** and **Dark** override it. Each option shows a swatch: paper for Light, the night journal for Dark, half of each for System. Saved as `"theme"`: `""`, `"light"` or `"dark"`.
+- **Printable style**: **Classic** (the default) or **Cozy**, for everything you print; see [Printable style](#printable-style).
 - **Sections shown**: a checkbox tree of the app's sections, each in its own card with its icon, and the lists inside them (media types and page kinds show their icons too). A hidden section's card turns dashed.
   - **Download**: the media types.
   - **Print covers**: paper, formats, cover sizes, crop modes and cut modes. Paper and cut modes also apply to **Make pages**, which shares them.

@@ -1153,3 +1153,36 @@ describe('view', () => {
     });
 });
 
+
+describe('printable style', () => {
+    beforeEach(() => {
+        vi.mocked(PreviewPage).mockClear();
+    });
+
+    it('renders again when the printable style changes, and only then', async () => {
+        let style = '';
+        const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+        document.body.innerHTML = html.slice(html.indexOf('<body>') + '<body>'.length, html.indexOf('</body>'));
+        const tab = initPages({...deps, printStyle: () => style});
+        await vi.waitFor(() => expect(el('pages-kinds').querySelectorAll('[role="radio"]').length).toBe(kinds.length));
+        await previewDone();
+        const before = vi.mocked(PreviewPage).mock.calls.length;
+        expect(before).toBeGreaterThan(0);
+
+        // The same style again draws nothing new.
+        tab.refreshPreview();
+        await new Promise((r) => setTimeout(r, 10));
+        expect(vi.mocked(PreviewPage).mock.calls.length).toBe(before);
+
+        // Go reads the style from the saved settings: the options sent stay
+        // the same, but the preview renders again.
+        style = 'cozy';
+        tab.refreshPreview();
+        await vi.waitFor(() => expect(vi.mocked(PreviewPage).mock.calls.length).toBe(before + 1));
+        await previewDone();
+        expect(lastPreviewPage()[1]).not.toHaveProperty('style');
+        tab.refreshPreview();
+        await new Promise((r) => setTimeout(r, 10));
+        expect(vi.mocked(PreviewPage).mock.calls.length).toBe(before + 1);
+    });
+});

@@ -6,23 +6,23 @@ import (
 	"path/filepath"
 )
 
-// buildSpines draws a book spine per image on grid: a strip filled with the
-// cover's dominant colour, outlined by its cut border, with the title and
-// creator (from the file name) reading top to bottom in black or white,
-// whichever contrasts more.
-func buildSpines(grid Grid, paths []string) (*pdfDoc, error) {
+// buildSpines draws a book spine per image on grid, on pdf: a strip
+// filled with the cover's dominant colour, outlined by its cut border (in
+// Cozy, dashed, with a snip hint on each page), with the title and creator
+// (from the file name) reading top to bottom in black or white, whichever
+// contrasts more.
+func buildSpines(pdf *pdfDoc, grid Grid, paths []string) error {
 	pages, err := grid.Cells(len(paths))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	colors, err := spineColors(paths)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	pdf := newPDF(grid.Page)
 	if err := addTextFonts(pdf); err != nil {
-		return nil, err
+		return err
 	}
 	measure := func(text string, bold bool, pt float64) float64 {
 		pdf.SetFont(textFont, fontStyle(bold), pt)
@@ -32,16 +32,21 @@ func buildSpines(grid Grid, paths []string) (*pdfDoc, error) {
 	i := 0
 	for _, page := range pages {
 		pdf.AddPage()
+		if pdf.cozy() {
+			if err := cozySnip(pdf, grid.Page, pdf.snipHint()); err != nil {
+				return err
+			}
+		}
 		for _, spine := range page {
 			title, creator := ParseName(paths[i])
 			drawSpine(pdf, spine, colors[i], layoutSpineText(spine, title, creator, measure))
 			if err := pdf.Error(); err != nil {
-				return nil, fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
+				return fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
 			}
 			i++
 		}
 	}
-	return pdf, nil
+	return nil
 }
 
 // spineColors returns the dominant colour of every image, a few at a time.
@@ -70,13 +75,19 @@ func fontStyle(bold bool) string {
 	return ""
 }
 
-// drawSpine fills spine with bg, outlines it with the cut border and writes
-// lines on it, rotated a quarter turn clockwise to read top to bottom.
+// drawSpine fills spine with bg, outlines it with the cut border (in Cozy,
+// dashed) and writes lines on it, rotated a quarter turn clockwise to read
+// top to bottom.
 func drawSpine(pdf *pdfDoc, spine Box, bg color.RGBA, lines []spineLine) {
 	pdf.SetFillColor(int(bg.R), int(bg.G), int(bg.B))
-	pdf.SetDrawColor(borderGrey, borderGrey, borderGrey)
-	pdf.SetLineWidth(borderWidth)
-	pdf.Rect(spine.X, spine.Y, spine.W, spine.H, "FD")
+	if pdf.cozy() {
+		pdf.Rect(spine.X, spine.Y, spine.W, spine.H, "F")
+		cozyCutRect(pdf, spine)
+	} else {
+		pdf.SetDrawColor(borderGrey, borderGrey, borderGrey)
+		pdf.SetLineWidth(borderWidth)
+		pdf.Rect(spine.X, spine.Y, spine.W, spine.H, "FD")
+	}
 
 	fg := textColorFor(bg)
 	pdf.SetTextColor(int(fg.R), int(fg.G), int(fg.B))

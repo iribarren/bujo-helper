@@ -16,15 +16,15 @@ import (
 )
 
 // spanishLabels are the labels the app prints for Spanish.
-var spanishLabels = Labels{Admit: "ENTRADA", Date: "Fecha:", Where: "Lugar:", CardDate: "Fecha", Credits: "Créditos", Fonts: "Fuentes"}
+var spanishLabels = Labels{Admit: "ENTRADA", Date: "Fecha:", Where: "Lugar:", CardDate: "Fecha", Credits: "Créditos", Fonts: "Fuentes", Snip: spanishSnip}
 
 func TestLabelsDefaultToEnglish(t *testing.T) {
-	english := Labels{Admit: "ADMIT ONE", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts"}
+	english := Labels{Admit: "ADMIT ONE", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts", Snip: "snip along the dashes"}
 	if got := (Options{}).labels(); got != english {
 		t.Errorf("zero labels = %+v, want %+v", got, english)
 	}
 	got := (Options{Labels: Labels{Admit: " ENTRADA ", Where: "  "}}).labels()
-	if want := (Labels{Admit: "ENTRADA", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts"}); got != want {
+	if want := (Labels{Admit: "ENTRADA", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts", Snip: "snip along the dashes"}); got != want {
 		t.Errorf("partial labels = %+v, want %+v", got, want)
 	}
 	if got := spanishLabels; (Options{Labels: got}).labels() != got {
@@ -292,7 +292,7 @@ func ruleAt(t *testing.T, lines []drawnLine, y, right float64) float64 {
 func TestStubLabels(t *testing.T) {
 	dir := t.TempDir()
 	paths := []string{writeImage(t, dir, "Dune - Denis Villeneuve.jpg", 66, 100, color.RGBA{200, 120, 40, 255})}
-	english := Labels{Admit: "ADMIT ONE", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts"}
+	english := Labels{Admit: "ADMIT ONE", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts", Snip: "snip along the dashes"}
 	for _, format := range []string{"stubs", "cards"} {
 		zero := render(t, paths, Options{Format: format})
 		if got := render(t, paths, Options{Format: format, Labels: english}); !bytes.Equal(got, zero) {

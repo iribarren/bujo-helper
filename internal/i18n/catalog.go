@@ -51,6 +51,10 @@ var catalogs = map[Lang]map[string]string{
 		"pdf.cardDate":  "Date",
 		"pdf.credits":   "Credits",
 		"pdf.fonts":     "Fonts",
+		// The Cozy cut hints: snip on print sheets and pages of cards, trim
+		// on the frame of every other make page.
+		"pdf.snip": "snip along the dashes",
+		"pdf.trim": "trim to your journal along the dashes",
 
 		// Generated page labels. Months and weekdays are comma-separated
 		// lists: the 12 month names from January, and the 7 short weekday
@@ -140,6 +144,8 @@ var catalogs = map[Lang]map[string]string{
 		"pdf.cardDate":  "Fecha",
 		"pdf.credits":   "Créditos",
 		"pdf.fonts":     "Fuentes",
+		"pdf.snip":      "recorta por la línea discontinua",
+		"pdf.trim":      "recorta a la medida de tu cuaderno por la línea discontinua",
 
 		"pdf.months":   "Enero,Febrero,Marzo,Abril,Mayo,Junio,Julio,Agosto,Septiembre,Octubre,Noviembre,Diciembre",
 		"pdf.weekdays": "Lun,Mar,Mié,Jue,Vie,Sáb,Dom",

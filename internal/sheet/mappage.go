@@ -112,7 +112,8 @@ func (o MapOptions) defaultTitle(labels PageLabels) string { return labels.MapTi
 
 // draw draws the page: the title centred in its band at the top in the
 // lettering l, the map below it and, with List, the visited countries
-// under the map.
+// under the map. In Cozy the page gets the page frame and the title its
+// ornaments (see drawCozyPage); the map keeps its colours.
 func (o MapOptions) draw(pdf *pdfDoc, page Page, title string, l lettering, labels PageLabels) error {
 	if _, err := mapCountries(); err != nil {
 		return fmt.Errorf("map data: %w", err)
@@ -122,7 +123,11 @@ func (o MapOptions) draw(pdf *pdfDoc, page Page, title string, l lettering, labe
 		return fmt.Errorf("load fonts: %w", err)
 	}
 	pdf.AddPage()
-	if title != "" {
+	if pdf.cozy() {
+		if err := drawCozyPage(pdf, page, title, l, cozyLooks[MapKind]); err != nil {
+			return err
+		}
+	} else if title != "" {
 		band := dotGridTitleBand(page)
 		drawHeader(pdf, l, band, fitHeader(pdf, l, title, band.W))
 	}
@@ -481,5 +486,36 @@ func tracePath(pdf *pdfDoc, rings [][]Point) {
 			pdf.LineTo(q.X, q.Y)
 		}
 		pdf.ClosePath()
+	}
+}
+
+// mapTitleDeco sets the title of a visited map on a lavender pill, with a
+// sage leaf left of it and a butter star right of it, then rose and sage
+// tape beyond them, as far as the band has room.
+func mapTitleDeco(t pageTitle) cozyTitleDeco {
+	d := cozyTitleDeco{Tone: toneLavender}
+	core := t.Text
+	if b, ok := titleBack(t, titlePillPadX); ok {
+		d.Back, core = b, b
+	}
+	left := []cozyOrn{
+		doodleOrn(cozyLeaf, titleDoodle, toneSage, false),
+		tapeOrn(cozyTape{W: titleTapeW, H: titleTapeH, Deg: -5}, toneRose),
+	}
+	right := []cozyOrn{
+		doodleOrn(cozyStar, titleDoodle, toneButter, false),
+		tapeOrn(cozyTape{W: titleTapeW, H: titleTapeH, Deg: 6}, toneSage),
+	}
+	d.Orns = cozyBeside(t.Band, core, left, right)
+	return d
+}
+
+// mapEdge puts butter tape on the frame's bottom edge near the right
+// corner and a lavender star on its left side, low down.
+func mapEdge(frame Box) []cozyOrn {
+	in := cozyFrameR + pageTapeW
+	return []cozyOrn{
+		edgeTape(frame, frame.X+frame.W-in, false, -5, toneButter),
+		edgeDoodle(frame, cozyStar, frame.Y+frame.H*0.8, true, toneLavender),
 	}
 }

@@ -2499,12 +2499,12 @@ func TestExportPDFDialogUsesTheUILanguage(t *testing.T) {
 func TestPDFLabelsFollowTheUILanguage(t *testing.T) {
 	a := newApp(media.NewRegistry(), http.DefaultClient)
 	opts := sheet.Options{Format: "stubs", DateLabel: "Leído el"}
-	if got := a.withLabels(opts); got.Labels != (sheet.Labels{Admit: "ADMIT ONE", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts"}) {
+	if got := a.withLabels(opts); got.Labels != (sheet.Labels{Admit: "ADMIT ONE", Date: "Date:", Where: "Where:", CardDate: "Date", Credits: "Credits", Fonts: "Fonts", Snip: "snip along the dashes"}) {
 		t.Errorf("English labels = %+v", got.Labels)
 	}
 	a.SetLanguage("es")
 	got := a.withLabels(opts)
-	if got.Labels != (sheet.Labels{Admit: "ENTRADA", Date: "Fecha:", Where: "Lugar:", CardDate: "Fecha", Credits: "Créditos", Fonts: "Fuentes"}) {
+	if got.Labels != (sheet.Labels{Admit: "ENTRADA", Date: "Fecha:", Where: "Lugar:", CardDate: "Fecha", Credits: "Créditos", Fonts: "Fuentes", Snip: "recorta por la línea discontinua"}) {
 		t.Errorf("Spanish labels = %+v", got.Labels)
 	}
 	if got.Format != opts.Format || got.DateLabel != opts.DateLabel {
@@ -2539,6 +2539,12 @@ func TestPageLabelsFollowTheUILanguage(t *testing.T) {
 	}
 	if es.QuotesTitle != "Palabras para guardar" || es.QuotesCredit != "Citas de Wikiquote (CC BY-SA 4.0)" {
 		t.Errorf("Spanish quote labels = %q, %q", es.QuotesTitle, es.QuotesCredit)
+	}
+	if en.Snip != "snip along the dashes" || en.Trim != "trim to your journal along the dashes" {
+		t.Errorf("English cozy hints = %q, %q", en.Snip, en.Trim)
+	}
+	if es.Snip != "recorta por la línea discontinua" || es.Trim != "recorta a la medida de tu cuaderno por la línea discontinua" {
+		t.Errorf("Spanish cozy hints = %q, %q", es.Snip, es.Trim)
 	}
 	if en.HabitsTitle != "Habits · {month}" || es.HabitsTitle != "Hábitos · {month}" {
 		t.Errorf("habit tracker titles = %q, %q", en.HabitsTitle, es.HabitsTitle)
@@ -3005,5 +3011,56 @@ func TestSaveSettingsSavesTheThemeAndView(t *testing.T) {
 	}
 	if got := a.GetSettings(); got.Theme != "light" || !reflect.DeepEqual(got.View, view) {
 		t.Errorf("after SavePagesPrefs theme = %q, view = %+v; want light, %+v", got.Theme, got.View, view)
+	}
+}
+
+// The Settings dialog sends the printable style with every save: Go saves
+// what it is sent, keeps only a known style, and a save without one is
+// Classic again.
+func TestSaveSettingsRoundTripsThePrintStyle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings(path)
+	for _, c := range []struct{ sent, want string }{
+		{"cozy", "cozy"},
+		{"", ""},
+		{"fancy", ""},
+		{"cozy", "cozy"},
+	} {
+		if err := a.SaveSettings(settings.Settings{PrintStyle: c.sent, Theme: "dark"}); err != nil {
+			t.Fatalf("SaveSettings(%q): %v", c.sent, err)
+		}
+		if got := a.GetSettings(); got.PrintStyle != c.want || got.Theme != "dark" {
+			t.Errorf("after saving %q: GetSettings = %+v, want style %q", c.sent, got, c.want)
+		}
+		if got, err := settings.Load(path); err != nil || got.PrintStyle != c.want {
+			t.Errorf("after saving %q: file holds %+v (err %v), want style %q", c.sent, got, err, c.want)
+		}
+	}
+	// Remembering tab options keeps the style.
+	if err := a.SavePrintPrefs(settings.PrintPrefs{Paper: "a4"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.GetSettings(); got.PrintStyle != "cozy" {
+		t.Errorf("after SavePrintPrefs style = %q, want cozy", got.PrintStyle)
+	}
+}
+
+func TestPDFStyleFollowsThePrintStyleSetting(t *testing.T) {
+	a := newApp(media.NewRegistry(), http.DefaultClient)
+	a.loadSettings(filepath.Join(t.TempDir(), "settings.json"))
+	opts := sheet.Options{Format: "stubs"}
+	page := sheet.PageSettings{Paper: "a5"}
+	if got, gotPage := a.withLabels(opts).Style, a.withPageLabels(page).Style; got != sheet.StyleClassic || gotPage != sheet.StyleClassic {
+		t.Errorf("default style = %q, %q, want Classic", got, gotPage)
+	}
+	if err := a.SaveSettings(settings.Settings{PrintStyle: "cozy"}); err != nil {
+		t.Fatalf("SaveSettings: %v", err)
+	}
+	if got := a.withLabels(opts); got.Style != sheet.StyleCozy || got.Format != opts.Format {
+		t.Errorf("withLabels = %+v, want style cozy and the other options kept", got)
+	}
+	if got := a.withPageLabels(page); got.Style != sheet.StyleCozy || got.Paper != page.Paper {
+		t.Errorf("withPageLabels = %+v, want style cozy and the other settings kept", got)
 	}
 }

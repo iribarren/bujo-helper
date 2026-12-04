@@ -24,13 +24,14 @@ const (
 	labelRuleGap  = 1.0  // between the date label and its rule, mm
 )
 
-// buildCards draws a review card per image on grid: the cut border, the
-// cover, its title (in the lettering of opts) and creator (from the file
-// name), the date field, empty stars and writing lines.
-func buildCards(grid Grid, paths []string, ratios []float64, opts Options) (*pdfDoc, error) {
+// buildCards draws a review card per image on grid, on pdf: the cut
+// border, the cover, its title (in the lettering of opts) and creator
+// (from the file name), the date field, empty stars and writing lines; in
+// Cozy, with washi tape, a flower and a snip hint (see drawCozyCard).
+func buildCards(pdf *pdfDoc, grid Grid, paths []string, ratios []float64, opts Options) error {
 	pages, err := grid.Cells(len(paths))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var cards []cardParts
 	var covers []Box
@@ -43,17 +44,16 @@ func buildCards(grid Grid, paths []string, ratios []float64, opts Options) (*pdf
 	}
 	images, err := printImages(paths, covers, false)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	pdf := newPDF(grid.Page)
 	if err := addTextFonts(pdf); err != nil {
-		return nil, err
+		return err
 	}
 	l := opts.lettering()
 	// Re-adding the default font is a no-op.
 	if err := l.add(pdf); err != nil {
-		return nil, err
+		return err
 	}
 	imgOpts := fpdf.ImageOptions{ImageType: "JPG"}
 	label := opts.dateLabel()
@@ -61,18 +61,27 @@ func buildCards(grid Grid, paths []string, ratios []float64, opts Options) (*pdf
 	i := 0
 	for _, page := range pages {
 		pdf.AddPage()
+		if pdf.cozy() {
+			if err := cozySnip(pdf, grid.Page, pdf.snipHint()); err != nil {
+				return err
+			}
+		}
 		for range page {
 			name := fmt.Sprintf("cover-%d", i)
 			pdf.RegisterImageOptionsReader(name, imgOpts, bytes.NewReader(images[i].jpeg))
 			title, creator := ParseName(paths[i])
-			drawCard(pdf, l, cards[i], name, imgOpts, title, creator, label)
+			if pdf.cozy() {
+				drawCozyCard(pdf, l, cards[i], i, name, imgOpts, title, creator, label)
+			} else {
+				drawCard(pdf, l, cards[i], name, imgOpts, title, creator, label)
+			}
 			if err := pdf.Error(); err != nil {
-				return nil, fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
+				return fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
 			}
 			i++
 		}
 	}
-	return pdf, nil
+	return nil
 }
 
 // addTextFonts embeds the regular and bold text fonts in pdf.
@@ -91,6 +100,80 @@ func drawCard(pdf *pdfDoc, l lettering, c cardParts, image string, imgOpts fpdf.
 	pdf.SetDrawColor(borderGrey, borderGrey, borderGrey)
 	pdf.SetLineWidth(borderWidth)
 	pdf.Rect(c.Card.X, c.Card.Y, c.Card.W, c.Card.H, "D")
+	drawCardContent(pdf, l, c, image, imgOpts, title, creator, label)
+}
+
+// drawCozyCard draws the i-th review card of a sheet in the Cozy style:
+// the dashed rounded cut frame, the card as drawCard fills it, with dotted
+// lines and rose stars, then washi tape across the top of the cover and a
+// flower beside the stars (see cozyCardOrnaments). In Colour-in they are
+// outlines.
+func drawCozyCard(pdf *pdfDoc, l lettering, c cardParts, i int, image string, imgOpts fpdf.ImageOptions, title, creator, label string) {
+	cozyFrame(pdf, c.Card, cozyFrameR)
+	drawCardContent(pdf, l, c, image, imgOpts, title, creator, label)
+	o := cozyCardOrnaments(c)
+	if o.HasTape {
+		o.Tape.draw(pdf, cardTapeTones[i%len(cardTapeTones)], l.colourIn)
+	}
+	if o.HasFlower {
+		o.Flower.draw(pdf, cozyFlower, toneRose, l.colourIn)
+	}
+}
+
+// cardTapeTones are the tones of the cards' tape in turn, as the design.
+var cardTapeTones = [...]cozyTone{toneButter, toneLavender, toneRose, toneSage}
+
+// Cozy review card ornaments, mm, from the design (px / 3.78).
+const (
+	cardTapeW      = 14.3
+	cardTapeH      = 4.0
+	cardTapeDeg    = -5.0
+	cardFlowerSize = 5.0
+	cozyInset      = 0.5 // least room between an ornament and the cut frame
+)
+
+// cozyCardDeco is where the ornaments of a Cozy review card go.
+type cozyCardDeco struct {
+	Tape      cozyTape // across the top edge of the cover
+	Flower    cozySpot // right of the stars, at the end of their row
+	HasTape   bool     // false when the cover area is too narrow for it
+	HasFlower bool     // false when the card has no stars
+}
+
+// cardTapeMinW is the shortest tape a card takes: a narrower cover area
+// has none.
+const cardTapeMinW = 2 * cardTapeH
+
+// cozyCardOrnaments places the ornaments of card c: the tape centred on
+// the cover's top edge, kept within the cover area so it never reaches the
+// text column or the frame (shortened when the area is narrower than the
+// tape, left out when it is narrower than cardTapeMinW), and the flower at
+// the right end of the star row, which the stars never fill.
+func cozyCardOrnaments(c cardParts) cozyCardDeco {
+	var o cozyCardDeco
+	left, right := c.Card.X+cozyInset, c.Text.X-cardTextGap
+	tape := cozyTape{X: c.Cover.X + c.Cover.W/2, Y: c.Cover.Y, W: cardTapeW, H: cardTapeH, Deg: cardTapeDeg}
+	if room := right - left; tape.bounds().W > room {
+		// The bounds are |cos|·W + |sin|·H wide: the longest tape that fits.
+		sin, cos := math.Sincos(tape.Deg * math.Pi / 180)
+		tape.W = (room - math.Abs(sin)*tape.H) / math.Abs(cos)
+	}
+	if tape.W >= cardTapeMinW {
+		half := tape.bounds().W / 2
+		tape.X = max(left+half, min(tape.X, right-half))
+		o.Tape, o.HasTape = tape, true
+	}
+	if len(c.Stars) > 0 {
+		star := c.Stars[0]
+		o.Flower = cozySpot{X: c.Text.X + c.Text.W - cardFlowerSize/2, Y: star.Y + star.H/2, Size: cardFlowerSize}
+		o.HasFlower = true
+	}
+	return o
+}
+
+// drawCardContent draws what a review card holds inside its cut line: the
+// cover, title, creator, date field, stars and writing lines.
+func drawCardContent(pdf *pdfDoc, l lettering, c cardParts, image string, imgOpts fpdf.ImageOptions, title, creator, label string) {
 	pdf.ImageOptions(image, c.Cover.X, c.Cover.Y, c.Cover.W, c.Cover.H, false, imgOpts, 0, "")
 
 	drawTitleAndCreator(pdf, l, c.Title, c.Creator, title, creator)
@@ -103,20 +186,44 @@ func drawCard(pdf *pdfDoc, l lettering, c cardParts, image string, imgOpts fpdf.
 		pdf.Text(c.Date.X, base, line)
 		ruleX += pdf.GetStringWidth(line) + labelRuleGap
 	}
+	writeLines(pdf, Line{X1: ruleX, Y1: base, X2: c.Date.X + c.Date.W, Y2: base})
+
+	ratingStars(pdf, c.Stars)
+
+	var lines []Line
+	for _, w := range c.Lines {
+		lines = append(lines, Line{X1: w.X, Y1: w.Y, X2: w.X + w.W, Y2: w.Y})
+	}
+	writeLines(pdf, lines...)
+}
+
+// writeLines draws horizontal lines to write on: thin grey rules, or in
+// Cozy dotted lines.
+func writeLines(pdf *pdfDoc, lines ...Line) {
+	if pdf.cozy() {
+		for _, l := range lines {
+			cozyWriteLine(pdf, l.X1, l.X2, l.Y1)
+		}
+		return
+	}
 	pdf.SetDrawColor(writingGrey, writingGrey, writingGrey)
 	pdf.SetLineWidth(ruleWidth)
-	pdf.Line(ruleX, base, c.Date.X+c.Date.W, base)
+	for _, l := range lines {
+		pdf.Line(l.X1, l.Y1, l.X2, l.Y2)
+	}
+}
 
+// ratingStars outlines an empty star in each of boxes: grey, or in Cozy
+// rose.
+func ratingStars(pdf *pdfDoc, boxes []Box) {
+	if pdf.cozy() {
+		cozyRatingStars(pdf, boxes)
+		return
+	}
 	pdf.SetDrawColor(starGrey, starGrey, starGrey)
 	pdf.SetLineWidth(starLineWidth)
-	for _, s := range c.Stars {
-		pdf.Polygon(starPoints(s), "D")
-	}
-
-	pdf.SetDrawColor(writingGrey, writingGrey, writingGrey)
-	pdf.SetLineWidth(ruleWidth)
-	for _, l := range c.Lines {
-		pdf.Line(l.X, l.Y, l.X+l.W, l.Y)
+	for _, b := range boxes {
+		pdf.Polygon(starPoints(b), "D")
 	}
 }
 

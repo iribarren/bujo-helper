@@ -118,15 +118,16 @@ func fitChecklistText(title, creator string, width float64, measure measureFunc)
 	return line(title, true, checklistTitleFontSize), line(creator, false, checklistCreatorFontSize)
 }
 
-// buildChecklist draws a checklist row per image on the rows of grid: the
-// header, if not empty, on every page in the band above the rows in the
-// lettering l, then per
-// row a checkbox, the thumbnail, the title and creator (from the file name)
-// and a rule under the row. There are no cut borders.
-func buildChecklist(grid Grid, paths []string, ratios []float64, header string, l lettering) (*pdfDoc, error) {
+// buildChecklist draws on pdf a checklist row per image on the rows of
+// grid: the header, if not empty, on every page in the band above the rows
+// in the lettering l, then per row a checkbox, the thumbnail, the title and
+// creator (from the file name) and a rule under the row. There are no cut
+// borders. In Cozy, the page is framed (see drawCozyPageTop), the
+// checkboxes are rounded and the rules dotted.
+func buildChecklist(pdf *pdfDoc, grid Grid, paths []string, ratios []float64, header string, l lettering) error {
 	pages, err := grid.Cells(len(paths))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var rows []checklistRow
 	var covers []Box
@@ -140,19 +141,18 @@ func buildChecklist(grid Grid, paths []string, ratios []float64, header string, 
 	}
 	images, err := printImages(paths, covers, false)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	pdf := newPDF(grid.Page)
 	if err := addTextFonts(pdf); err != nil {
-		return nil, err
+		return err
 	}
 	band, hasHeader := fullPageHeaderBox(grid, header != "")
 	var line headerLine
 	if hasHeader {
 		// Re-adding the default font is a no-op.
 		if err := l.add(pdf); err != nil {
-			return nil, err
+			return err
 		}
 		line = fitHeader(pdf, l, header, band.W)
 	}
@@ -162,7 +162,11 @@ func buildChecklist(grid Grid, paths []string, ratios []float64, header string, 
 	i := 0
 	for _, page := range pages {
 		pdf.AddPage()
-		drawHeader(pdf, l, band, line)
+		if pdf.cozy() {
+			drawCozyPageTop(pdf, grid.Page, l, band, line)
+		} else {
+			drawHeader(pdf, l, band, line)
+		}
 		for range page {
 			name := fmt.Sprintf("cover-%d", i)
 			pdf.RegisterImageOptionsReader(name, imgOpts, bytes.NewReader(images[i].jpeg))
@@ -170,20 +174,24 @@ func buildChecklist(grid Grid, paths []string, ratios []float64, header string, 
 			title, creator = fitChecklistText(title, creator, rows[i].Title.W, measure)
 			drawChecklistRow(pdf, rows[i], name, imgOpts, title, creator)
 			if err := pdf.Error(); err != nil {
-				return nil, fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
+				return fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
 			}
 			i++
 		}
 	}
-	return pdf, nil
+	return nil
 }
 
 // drawChecklistRow draws one checklist row with the registered thumbnail
 // image and the title and creator lines, already fitted.
 func drawChecklistRow(pdf *pdfDoc, r checklistRow, image string, imgOpts fpdf.ImageOptions, title, creator string) {
-	pdf.SetDrawColor(checkboxGrey, checkboxGrey, checkboxGrey)
-	pdf.SetLineWidth(checkboxLineWidth)
-	pdf.Rect(r.Check.X, r.Check.Y, r.Check.W, r.Check.H, "D")
+	if pdf.cozy() {
+		cozyCheckbox(pdf, r.Check)
+	} else {
+		pdf.SetDrawColor(checkboxGrey, checkboxGrey, checkboxGrey)
+		pdf.SetLineWidth(checkboxLineWidth)
+		pdf.Rect(r.Check.X, r.Check.Y, r.Check.W, r.Check.H, "D")
+	}
 
 	pdf.ImageOptions(image, r.Cover.X, r.Cover.Y, r.Cover.W, r.Cover.H, false, imgOpts, 0, "")
 
@@ -199,7 +207,19 @@ func drawChecklistRow(pdf *pdfDoc, r checklistRow, image string, imgOpts fpdf.Im
 	}
 
 	bottom := r.Row.Y + r.Row.H
-	pdf.SetDrawColor(writingGrey, writingGrey, writingGrey)
-	pdf.SetLineWidth(ruleWidth)
-	pdf.Line(r.Row.X, bottom, r.Row.X+r.Row.W, bottom)
+	writeLines(pdf, Line{X1: r.Row.X, Y1: bottom, X2: r.Row.X + r.Row.W, Y2: bottom})
+}
+
+// Cozy checkbox settings, mm, from the design (15 px, 1.6 px, 5 px).
+const (
+	cozyCheckWidth = 0.42
+	cozyCheckR     = 1.3
+)
+
+// cozyCheckbox outlines the checkbox b as a rounded square in sage.
+func cozyCheckbox(pdf *pdfDoc, b Box) {
+	defer saveGState(pdf).restore(pdf)
+	setDraw(pdf, sageDeep)
+	pdf.SetLineWidth(cozyCheckWidth)
+	roundedRect(pdf, b, cozyCheckR, "D")
 }

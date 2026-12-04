@@ -82,29 +82,33 @@ func build(paths []string, opts Options) (*pdfDoc, error) {
 		return nil, err
 	}
 
-	var pdf *pdfDoc
+	// The document carries the style from the start, so every draw sees
+	// it. The credits pages ignore it.
+	pdf := newPDF(grid.Page)
+	pdf.style = normStyle(opts.Style)
+	pdf.snip = opts.labels().Snip
 	switch format.ID {
 	case cardsFormat:
-		pdf, err = buildCards(grid, paths, ratios, opts)
+		err = buildCards(pdf, grid, paths, ratios, opts)
 	case spinesFormat:
-		pdf, err = buildSpines(grid, paths)
+		err = buildSpines(pdf, grid, paths)
 	case stubsFormat:
-		pdf, err = buildStubs(grid, paths, ratios, opts.labels())
+		err = buildStubs(pdf, grid, paths, ratios, opts.labels())
 	case fullFormat:
-		pdf, err = buildFullPage(grid.Page, paths, ratios, opts.header(), opts.lettering())
+		err = buildFullPage(pdf, grid.Page, paths, ratios, opts.header(), opts.lettering())
 	case checkFormat:
-		pdf, err = buildChecklist(grid, paths, ratios, opts.header(), opts.lettering())
+		err = buildChecklist(pdf, grid, paths, ratios, opts.header(), opts.lettering())
 	case polaFormat:
-		pdf, err = buildPolaroids(grid, paths, ratios)
+		err = buildPolaroids(pdf, grid, paths, ratios)
 	default:
 		var crop CropMode
 		if crop, err = opts.cropMode(); err != nil {
 			return nil, err
 		}
 		if crop.ID != DefaultCrop {
-			pdf, err = buildCrops(grid, paths, crop, cut)
+			err = buildCrops(pdf, grid, paths, crop, cut)
 		} else {
-			pdf, err = buildCovers(grid, paths, ratios, cut)
+			err = buildCovers(pdf, grid, paths, ratios, cut)
 		}
 	}
 	if err != nil {
@@ -120,7 +124,53 @@ func build(paths []string, opts Options) (*pdfDoc, error) {
 // only through its Text and GetStringWidth, which make the text printable
 // first, so titles from file names and text the user types cannot carry a
 // rune the UTF-8 fonts fail on, whatever format or page kind draws them.
-type pdfDoc struct{ *fpdf.Fpdf }
+// It also carries the printable style, so draws read it without a new
+// parameter, and remembers the font last selected, which fpdf cannot
+// report, so an ornament that writes in its own font can put it back.
+type pdfDoc struct {
+	*fpdf.Fpdf
+	style string     // StyleClassic or StyleCozy, normalised
+	font  fontChoice // the font last selected with SetFont
+	// snip and trim are the Cozy hints of the labels: snip at the foot of
+	// a sheet of cut-out pieces, trim on a make page's frame. Empty means
+	// the English default.
+	snip, trim string
+}
+
+// fontChoice is a font as SetFont selects it.
+type fontChoice struct {
+	family, style string
+	size          float64 // pt
+}
+
+// cozy reports whether the document prints in the Cozy style.
+func (d *pdfDoc) cozy() bool { return d.style == StyleCozy }
+
+// snipHint is the Cozy snip hint of the document's labels.
+func (d *pdfDoc) snipHint() string { return labelOr(d.snip, cozySnipText) }
+
+// trimHint is the Cozy hint on a make page's frame, of the document's
+// labels.
+func (d *pdfDoc) trimHint() string { return labelOr(d.trim, cozyTrimText) }
+
+// SetFont selects the font family in style at size points, as fpdf's
+// SetFont does, and remembers it once fpdf has selected it: a font fpdf
+// rejects (or a document already in error) leaves the remembered font as
+// it was. An empty family or a zero size keeps the current one, as in
+// fpdf.
+func (d *pdfDoc) SetFont(family, style string, size float64) {
+	d.Fpdf.SetFont(family, style, size)
+	if !d.Ok() {
+		return
+	}
+	if family == "" {
+		family = d.font.family
+	}
+	if size == 0 {
+		size = d.font.size
+	}
+	d.font = fontChoice{family: family, style: style, size: size}
+}
 
 // Text writes s, made printable, with its baseline starting at (x, y).
 func (d *pdfDoc) Text(x, y float64, s string) { d.Fpdf.Text(x, y, printable(s)) }
@@ -156,15 +206,16 @@ func newPDF(page Page) *pdfDoc {
 	pdf.SetAutoPageBreak(false, 0)
 	pdf.SetDrawColor(borderGrey, borderGrey, borderGrey)
 	pdf.SetLineWidth(borderWidth)
-	return &pdfDoc{pdf}
+	return &pdfDoc{Fpdf: pdf}
 }
 
-// buildCovers draws a cover sheet: each image in its cell as grid.Flow
-// lays them out, prepared for cutting as cut says (see drawCovers).
-func buildCovers(grid Grid, paths []string, ratios []float64, cut CutMode) (*pdfDoc, error) {
+// buildCovers draws a cover sheet on pdf: each image in its cell as
+// grid.Flow lays them out, prepared for cutting as cut says (see
+// drawCovers).
+func buildCovers(pdf *pdfDoc, grid Grid, paths []string, ratios []float64, cut CutMode) error {
 	pages, err := grid.Flow(ratios)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var boxes []Box
 	for _, page := range pages {
@@ -172,27 +223,33 @@ func buildCovers(grid Grid, paths []string, ratios []float64, cut CutMode) (*pdf
 	}
 	images, err := printImages(paths, boxes, cut.ID == bleedCut)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return drawCovers(grid.Page, paths, pages, images, cut)
+	return drawCovers(pdf, paths, pages, images, cut)
 }
 
-// drawCovers draws the prepared images, one per box, on pages of page
-// size, prepared for cutting as cut says. Border outlines each image with a
-// grey line on its cut box; None draws the image alone; Bleed runs the
-// image Bleed past its cut box, by repeating its edge pixels, and adds crop
-// marks.
-func drawCovers(page Page, paths []string, pages [][]Box, images []printed, cut CutMode) (*pdfDoc, error) {
-	pdf := newPDF(page)
+// drawCovers draws the prepared images on pdf, one per box, a page per
+// page of boxes, prepared for cutting as cut says. Border outlines each
+// image with a grey line on its cut box (in Cozy, a dashed one, and a snip
+// hint at the foot of the page); None draws the image alone; Bleed runs
+// the image Bleed past its cut box, by repeating its edge pixels, and adds
+// crop marks.
+func drawCovers(pdf *pdfDoc, paths []string, pages [][]Box, images []printed, cut CutMode) error {
 	if cut.ID == bleedCut {
 		pdf.SetDrawColor(0, 0, 0)
 		pdf.SetLineWidth(cropMarkWidth)
 	}
 	imgOpts := fpdf.ImageOptions{ImageType: "JPG"}
+	cozyBorder := pdf.cozy() && cut.ID == DefaultCut
 
 	i := 0
 	for _, page := range pages {
 		pdf.AddPage()
+		if cozyBorder {
+			if err := cozySnip(pdf, pageOf(pdf), pdf.snipHint()); err != nil {
+				return err
+			}
+		}
 		for _, box := range page {
 			name := fmt.Sprintf("cover-%d", i)
 			img := images[i]
@@ -213,15 +270,25 @@ func drawCovers(page Page, paths []string, pages [][]Box, images []printed, cut 
 				pdf.ImageOptions(name, box.X, box.Y, box.W, box.H, false, imgOpts, 0, "")
 			default:
 				pdf.ImageOptions(name, box.X, box.Y, box.W, box.H, false, imgOpts, 0, "")
-				pdf.Rect(box.X, box.Y, box.W, box.H, "D")
+				if cozyBorder {
+					cozyCutRect(pdf, box)
+				} else {
+					pdf.Rect(box.X, box.Y, box.W, box.H, "D")
+				}
 			}
 			if err := pdf.Error(); err != nil {
-				return nil, fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
+				return fmt.Errorf("%s: %w", filepath.Base(paths[i]), err)
 			}
 			i++
 		}
 	}
-	return pdf, nil
+	return nil
+}
+
+// pageOf is the page size of pdf.
+func pageOf(pdf *pdfDoc) Page {
+	w, h := pdf.GetPageSize()
+	return Page{Width: w, Height: h}
 }
 
 // aspectRatio reads the image header of path and returns width / height.

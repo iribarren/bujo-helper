@@ -144,11 +144,14 @@ func (o MoonOptions) draw(pdf *pdfDoc, page Page, title string, l lettering, lab
 		return fmt.Errorf("load fonts: %w", err)
 	}
 	pdf.AddPage()
+	s := o.sheet(page, labels, moonLocation)
+	if pdf.cozy() {
+		return o.drawCozy(pdf, page, title, l, s)
+	}
 	if title != "" {
 		band := dotGridTitleBand(page)
 		drawHeader(pdf, l, band, fitHeader(pdf, l, title, band.W))
 	}
-	s := o.sheet(page, labels, moonLocation)
 
 	pdf.SetDrawColor(writingGrey, writingGrey, writingGrey)
 	pdf.SetLineWidth(moonRuleWidth)
@@ -192,11 +195,26 @@ type moonRule struct {
 	X1, X2, Y float64
 }
 
-// moonSheet is what a moon calendar page draws below its title.
+// moonSheet is what a moon calendar page draws below its title. Cells
+// and Blanks are what the Cozy style draws besides: each day's cell, and
+// the grid's cells with no day.
 type moonSheet struct {
-	Moons []moonCircle
-	Texts []moonText
-	Rules []moonRule
+	Moons  []moonCircle
+	Texts  []moonText
+	Rules  []moonRule
+	Cells  []moonCell
+	Blanks []Box
+}
+
+// moonCell is a day of a moon calendar: its cell (a grid cell, a row, or a
+// day's column of a month row), the box of its moon, its event, and its
+// day number (or row label) and mark as drawn, each empty if not drawn.
+type moonCell struct {
+	Box    Box
+	Moon   Box
+	Event  moonEvent
+	Number moonText
+	Mark   moonText
 }
 
 // moonArea is the space a moon calendar takes: within MinMargin margins,
@@ -254,12 +272,18 @@ func layoutMoonRow(area Box, days []moonDay, first int, labels PageLabels) moonS
 		x := area.X + float64(i/rows)*(colW+moonRowGap)
 		y := top + float64(i%rows)*rowH
 		label := fmt.Sprintf("%d %s", day.Day, labels.Weekdays[(first+i)%7])
-		s.Texts = append(s.Texts, moonText{Text: label, Box: Box{X: x, Y: y, W: labelW, H: rowH}, Size: moonLabelSize})
-		s.Moons = append(s.Moons, moonCircle{C: Point{X: x + labelW + d/2, Y: y + rowH/2}, R: d / 2, Phase: day.Phase})
+		cell := moonCell{Box: Box{X: x, Y: y, W: colW, H: rowH}, Event: day.Event}
+		cell.Number = moonText{Text: label, Box: Box{X: x, Y: y, W: labelW, H: rowH}, Size: moonLabelSize}
+		s.Texts = append(s.Texts, cell.Number)
+		m := moonCircle{C: Point{X: x + labelW + d/2, Y: y + rowH/2}, R: d / 2, Phase: day.Phase}
+		s.Moons = append(s.Moons, m)
+		cell.Moon = m.box()
 		if mark := moonMark(day.Event, labels); mark != "" {
 			markX := x + labelW + d + 2
-			s.Texts = append(s.Texts, moonText{Text: mark, Box: Box{X: markX, Y: y, W: x + colW - markX, H: rowH}, Size: moonLabelSize})
+			cell.Mark = moonText{Text: mark, Box: Box{X: markX, Y: y, W: x + colW - markX, H: rowH}, Size: moonLabelSize}
+			s.Texts = append(s.Texts, cell.Mark)
 		}
+		s.Cells = append(s.Cells, cell)
 		s.Rules = append(s.Rules, moonRule{X1: x, X2: x + colW, Y: y + rowH})
 	}
 	return s
@@ -286,15 +310,29 @@ func layoutMoonGrid(area Box, days []moonDay, first int, labels PageLabels) moon
 	for c, wd := range labels.Weekdays {
 		s.Texts = append(s.Texts, moonText{Text: wd, Box: Box{X: area.X + float64(c)*cellW, Y: top, W: cellW, H: headerH}, Size: moonHeaderSize, Centred: true})
 	}
+	at := func(pos int) Box {
+		return Box{X: area.X + float64(pos%7)*cellW, Y: top + headerH + float64(pos/7)*cellH, W: cellW, H: cellH}
+	}
 	for i, day := range days {
 		pos := first + i
 		x := area.X + float64(pos%7)*cellW
 		y := top + headerH + float64(pos/7)*cellH
+		cell := moonCell{Box: at(pos), Event: day.Event}
 		s.Rules = append(s.Rules, moonRule{X1: x + pad, X2: x + cellW - pad, Y: y})
-		s.Texts = append(s.Texts, moonText{Text: strconv.Itoa(day.Day), Box: Box{X: x + pad, Y: y + pad, W: cellW - 2*pad, H: lineHeight(moonLabelSize)}, Size: moonLabelSize})
-		s.Moons = append(s.Moons, moonCircle{C: Point{X: x + cellW/2, Y: y + numberH + space/2}, R: d / 2, Phase: day.Phase})
+		cell.Number = moonText{Text: strconv.Itoa(day.Day), Box: Box{X: x + pad, Y: y + pad, W: cellW - 2*pad, H: lineHeight(moonLabelSize)}, Size: moonLabelSize}
+		s.Texts = append(s.Texts, cell.Number)
+		m := moonCircle{C: Point{X: x + cellW/2, Y: y + numberH + space/2}, R: d / 2, Phase: day.Phase}
+		s.Moons = append(s.Moons, m)
+		cell.Moon = m.box()
 		if mark := moonMark(day.Event, labels); mark != "" {
-			s.Texts = append(s.Texts, moonText{Text: mark, Box: Box{X: x + pad, Y: y + numberH + space, W: cellW - 2*pad, H: lineHeight(moonMarkSize)}, Size: moonMarkSize, Centred: true})
+			cell.Mark = moonText{Text: mark, Box: Box{X: x + pad, Y: y + numberH + space, W: cellW - 2*pad, H: lineHeight(moonMarkSize)}, Size: moonMarkSize, Centred: true}
+			s.Texts = append(s.Texts, cell.Mark)
+		}
+		s.Cells = append(s.Cells, cell)
+	}
+	for pos := range weeks * 7 {
+		if pos < first || pos >= first+len(days) {
+			s.Blanks = append(s.Blanks, at(pos))
 		}
 	}
 	return s
@@ -326,10 +364,14 @@ func layoutMoonYear(area Box, months [][]moonDay, labels PageLabels) moonSheet {
 		cy := y + (rowH-initialH)/2
 		for i, day := range days {
 			x := left + float64(i)*cellW
-			s.Moons = append(s.Moons, moonCircle{C: Point{X: x + cellW/2, Y: cy}, R: d / 2, Phase: day.Phase})
+			m := moonCircle{C: Point{X: x + cellW/2, Y: cy}, R: d / 2, Phase: day.Phase}
+			s.Moons = append(s.Moons, m)
+			cell := moonCell{Box: Box{X: x, Y: y, W: cellW, H: rowH}, Moon: m.box(), Event: day.Event}
 			if mark := moonMark(day.Event, labels); mark != "" {
-				s.Texts = append(s.Texts, moonText{Text: firstRunes(mark, 1), Box: Box{X: x, Y: cy + d/2, W: cellW, H: initialH}, Size: moonInitialSize, Centred: true})
+				cell.Mark = moonText{Text: firstRunes(mark, 1), Box: Box{X: x, Y: cy + d/2, W: cellW, H: initialH}, Size: moonInitialSize, Centred: true}
+				s.Texts = append(s.Texts, cell.Mark)
 			}
+			s.Cells = append(s.Cells, cell)
 		}
 		s.Rules = append(s.Rules, moonRule{X1: area.X, X2: area.X + area.W, Y: y + rowH})
 	}
@@ -421,4 +463,206 @@ func drawMoon(pdf *pdfDoc, m moonCircle, south, colourIn bool) {
 	trace()
 	pdf.DrawPath("F")
 	pdf.Circle(m.C.X, m.C.Y, m.R, "D")
+}
+
+// box is the square around m.
+func (m moonCircle) box() Box {
+	return Box{X: m.C.X - m.R, Y: m.C.Y - m.R, W: 2 * m.R, H: 2 * m.R}
+}
+
+// textBoxes are the line boxes of c's day number and mark as drawn, their
+// text measured by width at their size: left-aligned or centred in their
+// box, and centred down it.
+func (c moonCell) textBoxes(width func(text string, pt float64) float64) []Box {
+	var out []Box
+	for _, t := range []moonText{c.Number, c.Mark} {
+		if t.Text == "" {
+			continue
+		}
+		w := width(t.Text, t.Size)
+		x := t.Box.X
+		if t.Centred {
+			x += (t.Box.W - w) / 2
+		}
+		h := lineHeight(t.Size)
+		out = append(out, Box{X: x, Y: t.Box.Y + (t.Box.H-h)/2, W: w, H: h})
+	}
+	return out
+}
+
+// Cozy moon calendar settings, mm.
+const (
+	moonCellInset  = 0.6 // between a grid cell and its rounded border
+	moonCellR      = 1.6
+	moonEventLine  = 0.42 // a new or full moon cell's border
+	moonSparkle    = 3.2  // the sparkle of a new or full moon
+	moonSparkleGap = 0.6  // between the sparkle and its cell's edges
+	moonCozyLine   = 0.3  // moon outlines
+	moonRowReach   = 1.5  // how far a row's highlight runs past the row
+	moonYearPad    = 0.5  // around a month row's moon and initial
+)
+
+// drawCozy draws the page in the Cozy style on the page just added: the
+// page frame and title (see drawCozyPage); in the grid, day cells with
+// rounded light borders and blank cells dashed; new and full moon cells
+// lavender-bordered on a light fill (an ink border in Colour-in) with a
+// butter sparkle where there is room; dotted rules; the moons lavender
+// with their lit part butter (white with ink outlines in Colour-in); and
+// the same text in the same places, the marks in plum.
+func (o MoonOptions) drawCozy(pdf *pdfDoc, page Page, title string, l lettering, s moonSheet) error {
+	if err := drawCozyPage(pdf, page, title, l, cozyLooks[MoonKind]); err != nil {
+		return err
+	}
+	grid := o.Layout == MoonGrid
+	for _, b := range s.Blanks {
+		cozyCell(pdf, padded(b, moonCellInset), moonCellR, blankLine, nil, true)
+	}
+	for _, c := range s.Cells {
+		event := c.Event != noMoonEvent
+		switch {
+		case event:
+			drawMoonEvent(pdf, moonEventBox(o.Layout, c), l.colourIn)
+		case grid:
+			cozyCell(pdf, padded(c.Box, moonCellInset), moonCellR, cellLine, nil, false)
+		}
+	}
+	if !grid {
+		var rules []Line
+		for _, r := range s.Rules {
+			rules = append(rules, Line{X1: r.X1, Y1: r.Y, X2: r.X2, Y2: r.Y})
+		}
+		writeLines(pdf, rules...)
+	}
+	marks := map[moonText]bool{}
+	for _, c := range s.Cells {
+		if c.Mark.Text != "" {
+			marks[c.Mark] = true
+		}
+	}
+	for _, t := range s.Texts {
+		colour := ink
+		if marks[t] {
+			colour = plum
+		}
+		drawTexts(pdf, colour, t)
+	}
+	south := o.Hemisphere == MoonSouth
+	for _, m := range s.Moons {
+		drawCozyMoon(pdf, m, south, l.colourIn)
+	}
+	width := func(text string, pt float64) float64 {
+		pdf.SetFont(textFont, "", pt)
+		return pdf.GetStringWidth(text)
+	}
+	for _, c := range s.Cells {
+		if spot, ok := cozyMoonSparkle(o.Layout, c, width); ok {
+			spot.draw(pdf, cozySparkle, toneButter, l.colourIn)
+		}
+	}
+	return pdf.Error()
+}
+
+// moonEventBox is the highlight of new or full moon cell c in layout: the
+// grid cell inset like the others; the row a little shorter than it and
+// moonRowReach wider each side, into the margin or the gap between the
+// columns, so its border clears the text; or, in a month row, the moon
+// and its initial, moonYearPad around them and within the day's column.
+func moonEventBox(layout string, c moonCell) Box {
+	switch layout {
+	case MoonGrid:
+		return padded(c.Box, moonCellInset)
+	case MoonRow:
+		return Box{X: c.Box.X - moonRowReach, Y: c.Box.Y + 0.4, W: c.Box.W + 2*moonRowReach, H: c.Box.H - 0.8}
+	}
+	top := max(c.Box.Y, c.Moon.Y-moonYearPad)
+	bottom := min(c.Box.Y+c.Box.H, max(c.Moon.Y+c.Moon.H, c.Mark.Box.Y+c.Mark.Box.H)+moonYearPad)
+	return Box{X: c.Box.X + 0.15, Y: top, W: c.Box.W - 0.3, H: bottom - top}
+}
+
+// drawMoonEvent paints the highlight b of a new or full moon: a lavender
+// border on a light lavender fill, or, in colour-in, an ink border.
+func drawMoonEvent(pdf *pdfDoc, b Box, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	r := min(moonCellR, b.W/4)
+	pdf.SetLineWidth(moonEventLine)
+	if colourIn {
+		setDraw(pdf, ink)
+		roundedRect(pdf, b, r, "D")
+		return
+	}
+	setDraw(pdf, lavender)
+	setFill(pdf, eventFill)
+	roundedRect(pdf, b, r, "FD")
+}
+
+// cozyMoonSparkle places the sparkle of new or full moon cell c in
+// layout: at the top right of a grid cell, or at the right end of a row,
+// and only where it clears the cell's texts (measured by width) and moon.
+// Month rows of the year layout are too small for one.
+func cozyMoonSparkle(layout string, c moonCell, width func(text string, pt float64) float64) (cozySpot, bool) {
+	if c.Event == noMoonEvent || layout == MoonYear {
+		return cozySpot{}, false
+	}
+	size := min(moonSparkle, c.Box.H*0.5)
+	right := c.Box.X + c.Box.W - moonSparkleGap - moonCellInset - size/2
+	spot := cozySpot{X: right, Y: c.Box.Y + c.Box.H/2, Size: size}
+	if layout == MoonGrid {
+		spot.Y = c.Box.Y + moonCellInset + moonSparkleGap + size/2
+	}
+	b := spot.box()
+	if !boxInside(b, c.Box) || boxesMeet(b, c.Moon) {
+		return cozySpot{}, false
+	}
+	for _, t := range c.textBoxes(width) {
+		if boxesMeet(b, t) {
+			return cozySpot{}, false
+		}
+	}
+	return spot, true
+}
+
+// drawCozyMoon draws m as drawMoon does, in the Cozy colours: the disc
+// light lavender with a muted outline and the lit part butter, or, in
+// colour-in, both white with ink outlines.
+func drawCozyMoon(pdf *pdfDoc, m moonCircle, south, colourIn bool) {
+	defer saveGState(pdf).restore(pdf)
+	pdf.SetLineWidth(moonCozyLine)
+	pdf.SetLineJoinStyle("round")
+	disc, lit, line, litLine := moonUnlit, butterDeep, moonLine, toneButter.colours().Stroke
+	if colourIn {
+		disc, lit, line, litLine = white, white, ink, ink
+	}
+	setFill(pdf, disc)
+	setDraw(pdf, line)
+	pdf.Circle(m.C.X, m.C.Y, m.R, "FD")
+	path := moonLitPath(m.C, m.R, m.Phase, south)
+	pdf.MoveTo(path.Start.X, path.Start.Y)
+	for _, c := range path.Curves {
+		pdf.CurveBezierCubicTo(c[0].X, c[0].Y, c[1].X, c[1].Y, c[2].X, c[2].Y)
+	}
+	pdf.ClosePath()
+	setFill(pdf, lit)
+	setDraw(pdf, litLine)
+	pdf.DrawPath("FD")
+}
+
+// moonTitleDeco sets a lavender crescent moon left of a moon calendar's
+// title and two butter sparkles right of it, then lavender tape beyond
+// the moon, as far as the band has room.
+func moonTitleDeco(t pageTitle) cozyTitleDeco {
+	left := []cozyOrn{
+		doodleOrn(cozyMoon, titleDoodle*1.1, toneLavender, false),
+		tapeOrn(cozyTape{W: titleTapeW, H: titleTapeH, Deg: -7}, toneLavender),
+	}
+	right := []cozyOrn{
+		doodleOrn(cozySparkle, titleDoodle, toneButter, false),
+		doodleOrn(cozySparkle, titleSmallSpark, toneButter, false),
+	}
+	return cozyTitleDeco{Orns: cozyBeside(t.Band, t.Text, left, right)}
+}
+
+// moonEdge puts butter tape on the frame's top edge near the right
+// corner: the margins at the sides hold the row layout's highlights.
+func moonEdge(frame Box) []cozyOrn {
+	return []cozyOrn{edgeTape(frame, frame.X+frame.W-cozyFrameR-pageTapeW, true, 5, toneButter)}
 }
