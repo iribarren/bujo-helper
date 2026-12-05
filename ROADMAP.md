@@ -6,12 +6,13 @@ New printables and content types for bullet journal users, based on research int
 - **Part 2 (items 14–28):** other bujo collections, such as art, travel, nature, food and personal memories. Items are grouped by how well they fit the app: **Strong**, **Medium** and **Weak**.
 - **Part 3 (items 29–31):** app structure and lettering. A **Make pages** section for generated printables, a live PDF preview, and lettering fonts with hollow letters for colouring in.
 - **Part 4 (items 32–41):** follow-ups and possible features found during the reviews of Parts 1–3.
-- **Part 5 (item 42):** the app's look and feel. Done.
+- **Part 5 (items 42–43):** the app's look and feel. Done.
+- **Part 6 (items 44–46):** a build without paid services, a new name and a web page.
 
 ## How to use this roadmap
 
 - Each item is **self-contained** and sized for **one fresh Claude session**. Start with: *"Implement roadmap item N from ROADMAP.md."*
-- Within each part, items are ordered by **value first, then effort**; in Part 2 they are also grouped by fit. Any order works, with one exception: item 29 (Make pages section) must be done before the generated printables (items 16, 18, 27, 28). Item 30 (preview) and item 31 (lettering) are strongly recommended before them too.
+- Within each part, items are ordered by **value first, then effort**; in Part 2 they are also grouped by fit. Any order works, with one exception: item 29 (Make pages section) must be done before the generated printables (items 16, 18, 27, 28). Item 30 (preview) and item 31 (lettering) are strongly recommended before them too. In Part 6, item 45 (new name) must be done before item 46 (web page).
 - When an item is done, mark it `[x]` and add the merge commit hash. Items we decided not to build are marked `[-] WONT DO`, with the reason.
 
 ## Shared conventions
@@ -29,6 +30,7 @@ Any item may be the first one to touch a shared piece, so each item follows thes
 - **Lettering.** Any title or display text a page prints (headers, month names, quote text) uses the font chosen in the **Lettering** controls (item 31). Small body text, such as captions, dates and credits, stays in the default Go font for legibility.
 - **UI mockups.** The UI for items 29–31, and for the forms of the generated printables, follows the design canvas at https://claude.ai/artifact/6gdFFavUM9kyA76MsCpB1R. It has four artboards: Download, Print covers, Make pages and Lettering picker. Read it with the Artifact tool's `read` action before building UI. It reuses `style.css` tokens and components; don't copy its markup. Where the canvas and this file disagree, the canvas wins for layout and this file wins for behaviour and scope. The canvas lists all six page kinds only to show the end state.
 - **Licensing check first.** For any new source, the session starts by reading the source's official terms and API docs, and records the findings in the README. If the terms forbid the intended use, stop and report it to the user before writing code.
+- **Replace what you remove.** When an item takes out a function that depends on a third party, its scope includes looking for alternatives: a free service whose terms allow the use, or something the app can do by itself. Record what was found in the README, dead ends included, and add a roadmap item for each alternative worth building.
 - **Sections shown.** A new tab, or a new list the user picks from (such as a new selector), joins `SECTIONS` in `frontend/src/view.ts`, so users can hide it in **Settings**; a test fails when a tab has none. Items Go adds to an existing list show up there on their own.
 - **Docs and tests ship with the code.** Update the README's [Print sheet](README.md#print-sheet) section (or [Sources](README.md#sources) for media types). Add table-driven Go tests next to the layout code.
 
@@ -859,3 +861,94 @@ Open items found during the reviews of Parts 1–3 (see the feature documents in
 
 **Done in branch `feat/cozy-printables`** (see `odd/tasks/cozy-printables.md`):
 - One Printable style setting, Classic (default) or Cozy, for all Print covers formats and Make pages. Classic PDFs are unchanged.
+
+---
+
+# Part 6: Editions, a new name and a web page
+
+Opening the app to more people: a build that depends on no paid service, a name of its own, and a page for people who don't use GitHub.
+
+## 44. [ ] Build editions: personal and no-cost
+
+**Why:** some sources are free only for personal use, and ask for a paid plan or a permission otherwise. The same code should give today's app and a build that depends on none of them.
+
+**Decision (2026-12-05):** the no-cost edition keeps everything that is free to use. It leaves out only the sources that can cost money or that don't allow the use.
+
+**Scope**
+- Two editions, chosen at build time with a Go build tag:
+  - **Personal** (default, no tag): exactly today's app, with every source.
+  - **No-cost** (`wails build -tags "webkit2_41 nocost"` on Linux): only the sources marked as kept in this table.
+
+| Sources | No-cost edition | Reason |
+| --- | --- | --- |
+| TMDB, MusicBrainz and Cover Art Archive, IGDB, BoardGameGeek | Out | Free for non-commercial use only; otherwise a paid plan or an agreement |
+| Apple (books, albums, podcasts, Wikidata/iTunes), Amazon, IMDb, Steam | Out | Apple allows its artwork only to promote its store; the others are read from addresses with no public terms for this use |
+| AniList | Kept | Free up to an income limit; check it again if that ever applies |
+| Open Library | Kept | Free, for apps that identify themselves and keep a moderate volume |
+| The Met, Cleveland, Wikimedia Commons, Biodiversity Heritage Library, Open Food Facts, Wikiquote search | Kept | Free, with credit where the licence asks for it |
+
+- **Licensing check first:** read the terms of every source again before writing code, correct the table if they say something else, and record the result and the date in the README.
+- **Catalog:** `internal/catalog` takes its sources from a list per edition. A media type with no sources is not registered, so the no-cost edition has Books, Anime, Manga, Artworks, Places, Nature and Products. A new source is personal only until someone adds it to the no-cost list.
+- **Look for alternatives** for each media type the no-cost edition loses: Movies, TV series, Albums, Games, Board games and Podcasts. Look first for free sources whose terms allow any use, then for what the app can do by itself, such as drawing a plain cover from the title and creator in the lettering fonts. Follow the **Replace what you remove** convention.
+- **Open Library:** send the contact User-Agent (`web.ContactUserAgent`), as the Wikimedia and MusicBrainz sources do; today it gets the one without a contact.
+- **Interface:** key fields, notices, logos, credits, hints and tour steps show only for sources the build has. They follow the registered sources, not the name of the edition.
+- **Bindings:** both editions bind the same Go methods, so building one does not change the committed `frontend/wailsjs`.
+- **Settings file:** both editions share it. Saving the settings in the no-cost edition keeps the keys saved by the personal one.
+- **Command line:** `cmd/covers` follows the same tag and has no flags for missing sources.
+- **Release:** the tag workflow keeps publishing the personal edition. The no-cost edition is built locally or by a manual workflow, and never gets the BoardGameGeek token.
+
+**Checked (2026-12-05, in a scratch copy of `cmd/covers`):** not registering a media type behind a build tag also removes its service addresses from the binary. Four stayed, only in the request-rate table in `internal/web/throttle.go`, so that table needs to follow the edition too.
+
+**Acceptance**
+- The Go and frontend tests pass for both editions.
+- A test pins the media types, sources and order of each edition. The personal list is the same as today's.
+- A check fails when the no-cost binary contains the API address of an excluded source.
+- The README lists, for each lost media type, the alternatives looked at and what came of them.
+
+**Out of scope:** building the alternatives; each one becomes its own item.
+
+## 45. [ ] New name and icon
+
+**Why:** the app gets a name of its own before it is promoted, so nobody takes it for an official Bullet Journal product. It also still has the default Wails icon.
+
+**Decision (2026-12-05):** rename before the web page (item 46) goes live.
+
+**Decide with the user first**
+- The name, without "bujo" or "bullet journal". Check it in [TMview](https://www.tmdn.org/tmview/), on GitHub, in the app stores and as a domain.
+- How to describe what the app is for, in ordinary words such as dotted notebooks, journaling and planner pages.
+
+**Scope**
+- The name in the window, the interface (English and Spanish), the README, `wails.json`, the files in `build/`, the release asset names, the User-Agents in `internal/web` and the command line.
+- The Go module path, together with the `-X bujo-helper/internal/buildinfo.BGGToken` symbol in the release workflow and the README.
+- **Settings are kept:** the app reads `<user config dir>/bujo-helper/settings.json` once and saves it in the new folder, so keys and preferences survive the update.
+- A new icon (`build/appicon.png`, `build/windows/icon.ico`) in the washi & ink look.
+- The GitHub repository name and description (GitHub redirects the old address), and the app's name where it is registered for a key or token, such as BoardGameGeek.
+- Feature documents in `odd/` and finished roadmap items keep the old name as history.
+
+**Acceptance**
+- A test starts the app with an old settings file and finds the same keys and preferences in the new folder.
+- A search for the old name finds only history and the code that moves the settings.
+- The release workflow builds the three systems, and its token check passes.
+
+## 46. [ ] Web page for the free app, with donations
+
+**Why:** the app is free and open source, but its only page is the GitHub repository, which is hard going for people who don't use GitHub.
+
+**Needs:** item 45 (new name and icon).
+
+**Check first**
+- Ask TMDB and BoardGameGeek in writing whether accepting donations makes the app commercial under their terms, and read the terms of MusicBrainz, AniList and IGDB again for the same question. The page can go live without the donation link, which waits for the answers. If donations do count as commercial use, the page offers the no-cost edition (item 44) or has no donation link.
+- The user checks how donations are declared before the link goes live.
+
+**Scope**
+- A static page in this repository (`site/`), in English and Spanish, published with GitHub Pages, with the colours and fonts of the app.
+- What the app does, with screenshots and two or three sample PDFs; downloads for Linux, Windows and macOS; how to open an unsigned app on Windows and macOS; the licence, the source code, privacy, and the credits the sources ask for.
+- Downloads always point to the newest release. The asset names carry the version, so the page is built again on each release. Do it from the release workflow, because a release made with the workflow's own token does not start other workflows.
+- Donations through a plain Ko-fi link, not its widget, so the page loads no third-party scripts. The same link goes in the README and in `.github/FUNDING.yml`, which adds the Sponsor button to the repository. Donating unlocks nothing.
+- Screenshots and samples use only images we may publish: public-domain artworks, nature plates and the user's own photos. No book covers, posters or box art.
+- In the app, before sending people to it: TMDB's logo beside the notice, since its terms ask for both.
+
+**Acceptance**
+- Each download button gets the newest release without editing the page by hand.
+- The page sets no cookies and loads no third-party scripts, and it works on a phone and in both languages.
+- The donation link is live only when the answers are recorded in the README.
