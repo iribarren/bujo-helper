@@ -165,6 +165,11 @@ func (g calendarGrid) cell(r, c int) Box {
 	return Box{X: g.Area.X + float64(c)*g.CellW, Y: g.CellsY + float64(r)*g.CellH, W: g.CellW, H: g.CellH}
 }
 
+// header is the box of the weekday header of column c.
+func (g calendarGrid) header(c int) Box {
+	return Box{X: g.Area.X + float64(c)*g.CellW, Y: g.Top, W: g.CellW, H: g.HeaderH}
+}
+
 // weekend reports whether column c is a Saturday or a Sunday.
 func (g calendarGrid) weekend(c int) bool {
 	wd := (int(g.Start) + c) % 7
@@ -181,7 +186,7 @@ func (o CalendarOptions) sheet(page Page, labels PageLabels) gridSheet {
 	g := o.grid(page)
 	var s gridSheet
 	for c, wd := range weekdaysFrom(labels.Weekdays, g.Start) {
-		s.Texts = append(s.Texts, moonText{Text: wd, Box: Box{X: g.Area.X + float64(c)*g.CellW, Y: g.Top, W: g.CellW, H: g.HeaderH}, Size: calendarHeaderSize, Centred: true})
+		s.Texts = append(s.Texts, moonText{Text: wd, Box: g.header(c), Size: calendarHeaderSize, Centred: true})
 	}
 	for r, week := range g.Weeks {
 		for c, day := range week {
@@ -267,25 +272,22 @@ func (o CalendarOptions) drawCozy(pdf *pdfDoc, page Page, title string, l letter
 	if err := drawCozyPage(pdf, page, title, l, cozyLooks[CalendarKind]); err != nil {
 		return err
 	}
-	g := o.grid(page)
+	shapes := o.cozyShapes(page)
 	s := o.sheet(page, labels)
-	for r, week := range g.Weeks {
-		for c, day := range week {
-			b := padded(g.cell(r, c), calendarInset)
-			switch {
-			case day == 0:
-				cozyCell(pdf, b, calendarCellR, blankLine, nil, true)
-			case g.weekend(c) && !l.colourIn:
-				cozyCell(pdf, b, calendarCellR, cellLine, &weekendTint, false)
-			default:
-				cozyCell(pdf, b, calendarCellR, cellLine, nil, false)
-			}
+	for _, cell := range shapes.Cells {
+		switch {
+		case cell.Day == 0:
+			cozyCell(pdf, cell.Box, calendarCellR, blankLine, nil, true)
+		case cell.Weekend && !l.colourIn:
+			cozyCell(pdf, cell.Box, calendarCellR, cellLine, &weekendTint, false)
+		default:
+			cozyCell(pdf, cell.Box, calendarCellR, cellLine, nil, false)
 		}
 	}
 	headers, days := s.Texts[:7], s.Texts[7:]
 	for c, h := range headers {
 		tone := cozyTone(c % len(cozyTones))
-		cozyPill(pdf, calendarPill(h.Box), tone, l.colourIn)
+		cozyPill(pdf, shapes.Pills[c], tone, l.colourIn)
 		label := tone.colours().Ink
 		if l.colourIn {
 			label = ink
@@ -294,6 +296,42 @@ func (o CalendarOptions) drawCozy(pdf *pdfDoc, page Page, title string, l letter
 	}
 	drawTexts(pdf, ink, days...)
 	return pdf.Error()
+}
+
+// cozyCalendar is what a Cozy month calendar draws for its grid, besides
+// the texts: a rounded border inside each cell of the grid, row by row
+// (the cell in week r, column c is Cells[r*7+c]), and a pill behind each
+// weekday header, in column order.
+type cozyCalendar struct {
+	Area  Box // the space below the title band the grid is laid out in
+	Cells []calendarCell
+	Pills [7]Box
+}
+
+// calendarCell is a day cell of a Cozy month calendar: its day of the
+// month (0 for a blank cell), whether it is a weekend day, and the box of
+// its rounded border.
+type calendarCell struct {
+	Day     int
+	Weekend bool
+	Box     Box
+}
+
+// cozyShapes lays out the borders and pills drawCozy draws on page: the
+// grid's cells (see grid) less calendarInset all round, and the header
+// boxes made pills by calendarPill.
+func (o CalendarOptions) cozyShapes(page Page) cozyCalendar {
+	g := o.grid(page)
+	shapes := cozyCalendar{Area: g.Area}
+	for c := range shapes.Pills {
+		shapes.Pills[c] = calendarPill(g.header(c))
+	}
+	for r, week := range g.Weeks {
+		for c, day := range week {
+			shapes.Cells = append(shapes.Cells, calendarCell{Day: day, Weekend: g.weekend(c), Box: padded(g.cell(r, c), calendarInset)})
+		}
+	}
+	return shapes
 }
 
 // calendarPill is the pill behind a weekday header in box: the column less

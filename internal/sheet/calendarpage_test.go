@@ -3,6 +3,7 @@ package sheet
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -349,5 +350,66 @@ func TestBuildCalendarTitle(t *testing.T) {
 	}
 	if strings.Contains(out, "/BaseFont /utf8goB") {
 		t.Error("the bold Go font is embedded for regular labels")
+	}
+}
+
+// hasPointNear reports whether pts holds a point within 0.01 mm of (x, y),
+// the precision fpdf writes coordinates in.
+func hasPointNear(pts []pathPoint, x, y float64) bool {
+	const eps = 0.01
+	for _, p := range pts {
+		if math.Abs(p.X-x) <= eps && math.Abs(p.Y-y) <= eps {
+			return true
+		}
+	}
+	return false
+}
+
+// The Cozy shapes of a month grid hold a cell per grid position, row by
+// row, with its day and weekend flag, inside its grid cell, and a pill per
+// column inside its header; drawCozy draws each of them where they say.
+func TestCalendarCozyShapes(t *testing.T) {
+	for _, p := range []Paper{{ID: "a5", Page: A5}, {ID: DefaultPaper, Page: A4}} {
+		for _, start := range CalendarWeekStarts {
+			for _, c := range calendarCases {
+				name := fmt.Sprintf("%s/%s/%d-%02d", p.ID, start, c.year, c.month)
+				t.Run(name, func(t *testing.T) {
+					o := CalendarOptions{Month: int(c.month), Year: c.year, WeekStart: start}
+					g := o.grid(p.Page)
+					shapes := o.cozyShapes(p.Page)
+					if shapes.Area != moonArea(p.Page) {
+						t.Errorf("area %v, want %v", shapes.Area, moonArea(p.Page))
+					}
+					if len(shapes.Cells) != 7*len(g.Weeks) {
+						t.Fatalf("%d cells, want %d", len(shapes.Cells), 7*len(g.Weeks))
+					}
+					stream := pageStreams(renderPage(t, CalendarKind, PageSettings{Paper: p.ID, Style: StyleCozy}, fmt.Sprintf(`{"month":%d,"year":%d,"weekStart":%q}`, c.month, c.year, start)))
+					pts := pagePoints(stream, p.Page)
+					for r, week := range g.Weeks {
+						for col, day := range week {
+							cell := shapes.Cells[r*7+col]
+							if cell.Day != day || cell.Weekend != g.weekend(col) {
+								t.Errorf("cell %d,%d: day %d weekend %v, want %d %v", r, col, cell.Day, cell.Weekend, day, g.weekend(col))
+							}
+							if !boxInside(cell.Box, g.cell(r, col)) {
+								t.Errorf("cell %d,%d: border %v leaves its cell %v", r, col, cell.Box, g.cell(r, col))
+							}
+							// A rounded border starts at the end of its top left corner.
+							if !hasPointNear(pts, cell.Box.X+calendarCellR, cell.Box.Y) {
+								t.Errorf("cell %d,%d: no border drawn at %v", r, col, cell.Box)
+							}
+						}
+					}
+					for col, pill := range shapes.Pills {
+						if !boxInside(pill, g.header(col)) {
+							t.Errorf("pill %d %v leaves its header %v", col, pill, g.header(col))
+						}
+						if !hasPointNear(pts, pill.X+pill.H/2, pill.Y) {
+							t.Errorf("pill %d: none drawn at %v", col, pill)
+						}
+					}
+				})
+			}
+		}
 	}
 }
