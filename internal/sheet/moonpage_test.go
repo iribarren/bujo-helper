@@ -24,9 +24,10 @@ func fixMoonClock(t *testing.T, now time.Time) {
 var spanishPageLabels = PageLabels{
 	Months: []string{"Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
 		"Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"},
-	Weekdays: []string{"Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"},
-	NewMoon:  "Nueva",
-	FullMoon: "Llena",
+	Weekdays:   []string{"Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"},
+	NewMoon:    "Nueva",
+	FullMoon:   "Llena",
+	TasksTitle: "Lista",
 }
 
 func TestDecodeMoonOptions(t *testing.T) {

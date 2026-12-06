@@ -50,6 +50,8 @@ func cozyPageCases() []cozyPageCase {
 		{"dot grid untitled", DotGridKind, PageSettings{}, `{"spacing":4}`},
 		{"conversions", ConversionsKind, PageSettings{}, `{}`},
 		{"conversions lettered", ConversionsKind, PageSettings{Font: "pacifico", Title: "Kitchen"}, `{}`},
+		{"tasks", TasksKind, PageSettings{}, `{"rows":12,"entries":[{"text":"Water the plants","done":true},{"text":"Pack the charger"},{"text":""},{"text":"Call the vet","done":true}]}`},
+		{"tasks full", TasksKind, PageSettings{Font: "pacifico", Title: "Trip"}, `{"rows":30,"entries":[{"text":"` + strings.Repeat("A task far too long for its row ", 6) + `","done":true}]}`},
 	}
 }
 
@@ -209,10 +211,10 @@ func TestCozyPagesColourInFillsOnlyWhite(t *testing.T) {
 
 // cozyPageKinds are the kinds with a Cozy page frame: recipes and plants
 // at page size.
-var cozyPageKinds = []string{CalendarKind, HabitsKind, MoonKind, DotGridKind, ConversionsKind, MapKind, RecipesKind, PlantsKind}
+var cozyPageKinds = []string{CalendarKind, HabitsKind, MoonKind, DotGridKind, ConversionsKind, MapKind, RecipesKind, PlantsKind, TasksKind}
 
 // cozyTitledKinds are the kinds whose Cozy look dresses a title.
-var cozyTitledKinds = []string{CalendarKind, HabitsKind, MoonKind, DotGridKind, ConversionsKind, QuotesKind, MapKind}
+var cozyTitledKinds = []string{CalendarKind, HabitsKind, MoonKind, DotGridKind, ConversionsKind, QuotesKind, MapKind, TasksKind}
 
 // titleFixture lays out title on paper in the lettering font.
 func titleFixture(t *testing.T, page Page, title, font string) pageTitle {

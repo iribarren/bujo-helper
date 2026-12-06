@@ -178,8 +178,8 @@ func TestPlantsRegistryEntry(t *testing.T) {
 	if string(raw) != `{"plants":[],"size":"a6"}` {
 		t.Errorf("defaults %s", raw)
 	}
-	if last := PageKinds[len(PageKinds)-1]; last.ID != PlantsKind || PageKinds[len(PageKinds)-2].ID != ConversionsKind {
-		t.Errorf("plants kind not last, right after the kitchen conversions")
+	if n := len(PageKinds); PageKinds[n-2].ID != PlantsKind || PageKinds[n-3].ID != ConversionsKind {
+		t.Errorf("plants kind not right after the kitchen conversions, before the task list")
 	}
 }
 

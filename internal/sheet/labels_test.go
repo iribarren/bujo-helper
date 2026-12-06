@@ -322,7 +322,7 @@ func TestCatalogPageLabels(t *testing.T) {
 	if len(got.Months) != 12 || got.Months[11] != "M12" || len(got.Weekdays) != 7 || got.Weekdays[0] != "D1" {
 		t.Errorf("lists %v %v", got.Months, got.Weekdays)
 	}
-	if got.Language != "es" || got.NewMoon != "<pdf.moonNew>" || got.Trim != "<pdf.trim>" || got.Snip != "<pdf.snip>" {
+	if got.Language != "es" || got.NewMoon != "<pdf.moonNew>" || got.Trim != "<pdf.trim>" || got.Snip != "<pdf.snip>" || got.TasksTitle != "<pdf.tasksTitle>" {
 		t.Errorf("labels %+v", got)
 	}
 	if c := got.Conversions; c.Title != "<pdf.conversionsTitle>" || c.FanOven != "<pdf.conversionFanOven>" || len(c.Ingredients) != 2 {

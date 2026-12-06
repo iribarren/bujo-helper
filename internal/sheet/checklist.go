@@ -185,13 +185,7 @@ func buildChecklist(pdf *pdfDoc, grid Grid, paths []string, ratios []float64, he
 // drawChecklistRow draws one checklist row with the registered thumbnail
 // image and the title and creator lines, already fitted.
 func drawChecklistRow(pdf *pdfDoc, r checklistRow, image string, imgOpts fpdf.ImageOptions, title, creator string) {
-	if pdf.cozy() {
-		cozyCheckbox(pdf, r.Check)
-	} else {
-		pdf.SetDrawColor(checkboxGrey, checkboxGrey, checkboxGrey)
-		pdf.SetLineWidth(checkboxLineWidth)
-		pdf.Rect(r.Check.X, r.Check.Y, r.Check.W, r.Check.H, "D")
-	}
+	drawCheckbox(pdf, r.Check)
 
 	pdf.ImageOptions(image, r.Cover.X, r.Cover.Y, r.Cover.W, r.Cover.H, false, imgOpts, 0, "")
 
@@ -215,6 +209,18 @@ const (
 	cozyCheckWidth = 0.42
 	cozyCheckR     = 1.3
 )
+
+// drawCheckbox outlines the checkbox b: a rounded square in sage in Cozy
+// (see cozyCheckbox), a grey square in Classic.
+func drawCheckbox(pdf *pdfDoc, b Box) {
+	if pdf.cozy() {
+		cozyCheckbox(pdf, b)
+		return
+	}
+	pdf.SetDrawColor(checkboxGrey, checkboxGrey, checkboxGrey)
+	pdf.SetLineWidth(checkboxLineWidth)
+	pdf.Rect(b.X, b.Y, b.W, b.H, "D")
+}
 
 // cozyCheckbox outlines the checkbox b as a rounded square in sage.
 func cozyCheckbox(pdf *pdfDoc, b Box) {

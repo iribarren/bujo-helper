@@ -86,6 +86,8 @@ type PageLabels struct {
 	// along the dashes".
 	Snip string
 	Trim string
+	// TasksTitle is the task list's default title; "Checklist".
+	TasksTitle string
 	// Language is the language of country names: "es" prints the Spanish
 	// ones, anything else the English ones ("en").
 	Language string
@@ -125,6 +127,7 @@ func (l PageLabels) resolved() PageLabels {
 		Conversions:       l.Conversions.resolved(),
 		Snip:              or(l.Snip, cozySnipText),
 		Trim:              or(l.Trim, cozyTrimText),
+		TasksTitle:        or(l.TasksTitle, "Checklist"),
 		Language:          nameLanguage(l.Language),
 	}
 }
@@ -169,9 +172,10 @@ func CatalogPageLabels(t func(key string) string, language string) PageLabels {
 			FanOven:     t("pdf.conversionFanOven"),
 			Ingredients: strings.Split(t("pdf.conversionIngredients"), ","),
 		},
-		Snip:     t("pdf.snip"),
-		Trim:     t("pdf.trim"),
-		Language: language,
+		Snip:       t("pdf.snip"),
+		Trim:       t("pdf.trim"),
+		TasksTitle: t("pdf.tasksTitle"),
+		Language:   language,
 	}
 }
 
@@ -321,6 +325,14 @@ var PageKinds = []PageKind{
 		FileTag:  "plants",
 		Defaults: defaultPlants,
 		decode:   decodePlants,
+	},
+	{
+		ID:        TasksKind,
+		Label:     "Task list",
+		FileTag:   "tasks",
+		UsesTitle: true,
+		Defaults:  defaultTasks,
+		decode:    decodeTasks,
 	},
 }
 
@@ -506,6 +518,8 @@ var cozyLooks = map[string]cozyPageLook{
 	MapKind:         {Title: mapTitleDeco, Edge: mapEdge},
 	RecipesKind:     {Title: noTitleDeco, Edge: recipesEdge},
 	PlantsKind:      {Title: noTitleDeco, Edge: plantsEdge},
+	// A task list is dressed as the month calendar.
+	TasksKind: {Title: calendarTitleDeco, Edge: calendarEdge},
 }
 
 // noTitleDeco is the title deco of a kind with no title: none.

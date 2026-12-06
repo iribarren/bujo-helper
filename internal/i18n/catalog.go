@@ -55,6 +55,8 @@ var catalogs = map[Lang]map[string]string{
 		// on the frame of every other make page.
 		"pdf.snip": "snip along the dashes",
 		"pdf.trim": "trim to your journal along the dashes",
+		// The task list's default title.
+		"pdf.tasksTitle": "Checklist",
 
 		// Generated page labels. Months and weekdays are comma-separated
 		// lists: the 12 month names from January, and the 7 short weekday
@@ -146,6 +148,8 @@ var catalogs = map[Lang]map[string]string{
 		"pdf.fonts":     "Fuentes",
 		"pdf.snip":      "recorta por la línea discontinua",
 		"pdf.trim":      "recorta a la medida de tu cuaderno por la línea discontinua",
+
+		"pdf.tasksTitle": "Lista",
 
 		"pdf.months":   "Enero,Febrero,Marzo,Abril,Mayo,Junio,Julio,Agosto,Septiembre,Octubre,Noviembre,Diciembre",
 		"pdf.weekdays": "Lun,Mar,Mié,Jue,Vie,Sáb,Dom",

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,8 +41,8 @@ func TestConversionsRegistryEntry(t *testing.T) {
 	if string(raw) != `{}` {
 		t.Errorf("defaults %s", raw)
 	}
-	n := len(PageKinds)
-	if PageKinds[n-1].ID != PlantsKind || PageKinds[n-2].ID != ConversionsKind || PageKinds[n-3].ID != RecipesKind {
+	i := slices.IndexFunc(PageKinds, func(k PageKind) bool { return k.ID == ConversionsKind })
+	if i < 1 || i+1 >= len(PageKinds) || PageKinds[i+1].ID != PlantsKind || PageKinds[i-1].ID != RecipesKind {
 		t.Errorf("conversions kind not right after the recipe cards, before the plant care cards")
 	}
 	for _, p := range Papers {

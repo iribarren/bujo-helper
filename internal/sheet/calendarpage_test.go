@@ -132,13 +132,13 @@ func TestCalendarRegistryEntry(t *testing.T) {
 		t.Errorf("defaults %s", raw)
 	}
 	// Moon, then the month calendar, the habit tracker and the quote cards,
-	// then the map, the recipe cards, the kitchen conversions and the plant
-	// care cards.
+	// then the map, the recipe cards, the kitchen conversions, the plant
+	// care cards and the task list.
 	var ids []string
 	for _, k := range PageKinds {
 		ids = append(ids, k.ID)
 	}
-	if got := strings.Join(ids, ","); got != "dotgrid,moon,calendar,habits,quotes,map,recipes,conversions,plants" {
+	if got := strings.Join(ids, ","); got != "dotgrid,moon,calendar,habits,quotes,map,recipes,conversions,plants,tasks" {
 		t.Errorf("page kinds in order %s", got)
 	}
 }

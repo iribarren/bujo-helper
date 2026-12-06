@@ -1079,6 +1079,7 @@ func TestPageKinds(t *testing.T) {
 		{ID: "recipes", Label: "Recipe cards", Defaults: `{"recipes":[],"size":"a6"}`},
 		{ID: "conversions", Label: "Kitchen conversions", UsesTitle: true, Defaults: `{}`},
 		{ID: "plants", Label: "Plant care cards", Defaults: `{"plants":[],"size":"a6"}`},
+		{ID: "tasks", Label: "Task list", UsesTitle: true, Defaults: `{"rows":12,"entries":[]}`},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("PageKinds()= %+v, want %+v", got, want)
@@ -2534,6 +2535,9 @@ func TestPageLabelsFollowTheUILanguage(t *testing.T) {
 	}
 	if es.MapTitle != "Lugares que he visitado" || es.MapVisited != "Países visitados" || es.Language != "es" {
 		t.Errorf("Spanish map labels = %+v", es)
+	}
+	if en.TasksTitle != "Checklist" || es.TasksTitle != "Lista" {
+		t.Errorf("task list titles = %q, %q", en.TasksTitle, es.TasksTitle)
 	}
 	if en.QuotesTitle != "Words to keep" || en.QuotesCredit != "Quotes from Wikiquote (CC BY-SA 4.0)" {
 		t.Errorf("English quote labels = %q, %q", en.QuotesTitle, en.QuotesCredit)
