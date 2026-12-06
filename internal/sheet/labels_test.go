@@ -303,3 +303,29 @@ func TestStubLabels(t *testing.T) {
 		}
 	}
 }
+
+// CatalogPageLabels looks each label up under its catalog key and splits
+// the lists at commas.
+func TestCatalogPageLabels(t *testing.T) {
+	lookup := func(key string) string {
+		switch key {
+		case "pdf.months":
+			return "M1,M2,M3,M4,M5,M6,M7,M8,M9,M10,M11,M12"
+		case "pdf.weekdays":
+			return "D1,D2,D3,D4,D5,D6,D7"
+		case "pdf.conversionIngredients":
+			return "a,b"
+		}
+		return "<" + key + ">"
+	}
+	got := CatalogPageLabels(lookup, "es")
+	if len(got.Months) != 12 || got.Months[11] != "M12" || len(got.Weekdays) != 7 || got.Weekdays[0] != "D1" {
+		t.Errorf("lists %v %v", got.Months, got.Weekdays)
+	}
+	if got.Language != "es" || got.NewMoon != "<pdf.moonNew>" || got.Trim != "<pdf.trim>" || got.Snip != "<pdf.snip>" {
+		t.Errorf("labels %+v", got)
+	}
+	if c := got.Conversions; c.Title != "<pdf.conversionsTitle>" || c.FanOven != "<pdf.conversionFanOven>" || len(c.Ingredients) != 2 {
+		t.Errorf("conversion labels %+v", c)
+	}
+}

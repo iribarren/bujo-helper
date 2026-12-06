@@ -1424,43 +1424,9 @@ func (a *App) withLabels(opts sheet.Options) sheet.Options {
 // country names in the UI language,
 // and the printable style of the settings.
 func (a *App) withPageLabels(page sheet.PageSettings) sheet.PageSettings {
-	page.Labels = sheet.PageLabels{
-		Months:       strings.Split(a.t("pdf.months"), ","),
-		Weekdays:     strings.Split(a.t("pdf.weekdays"), ","),
-		NewMoon:      a.t("pdf.moonNew"),
-		FullMoon:     a.t("pdf.moonFull"),
-		MapTitle:     a.t("pdf.mapTitle"),
-		MapVisited:   a.t("pdf.mapVisited"),
-		HabitsTitle:  a.t("pdf.habitsTitle"),
-		QuotesTitle:  a.t("pdf.quotesTitle"),
-		QuotesCredit: a.t("pdf.quotesCredit"),
-
-		RecipeIngredients: a.t("pdf.recipeIngredients"),
-		RecipeSteps:       a.t("pdf.recipeSteps"),
-		RecipeServes:      a.t("pdf.recipeServes"),
-		RecipeTime:        a.t("pdf.recipeTime"),
-		RecipeContinued:   a.t("pdf.recipeContinued"),
-		PlantLight:        a.t("pdf.plantLight"),
-		PlantWater:        a.t("pdf.plantWater"),
-		PlantSoil:         a.t("pdf.plantSoil"),
-		PlantNotes:        a.t("pdf.plantNotes"),
-		Conversions: sheet.ConversionLabels{
-			Title:       a.t("pdf.conversionsTitle"),
-			Volume:      a.t("pdf.conversionVolume"),
-			Weight:      a.t("pdf.conversionWeight"),
-			Oven:        a.t("pdf.conversionOven"),
-			CupsToGrams: a.t("pdf.conversionCupsToGrams"),
-			Cup:         a.t("pdf.conversionCup"),
-			Tbsp:        a.t("pdf.conversionTbsp"),
-			Tsp:         a.t("pdf.conversionTsp"),
-			GasMark:     a.t("pdf.conversionGasMark"),
-			FanOven:     a.t("pdf.conversionFanOven"),
-			Ingredients: strings.Split(a.t("pdf.conversionIngredients"), ","),
-		},
-		Snip:     a.t("pdf.snip"),
-		Trim:     a.t("pdf.trim"),
-		Language: string(a.language()),
-	}
+	lang := a.language()
+	t := func(key string) string { return i18n.T(lang, key) }
+	page.Labels = sheet.CatalogPageLabels(t, string(lang))
 	page.Style = a.printStyle()
 	return page
 }

@@ -129,6 +129,52 @@ func (l PageLabels) resolved() PageLabels {
 	}
 }
 
+// CatalogPageLabels returns the page labels of a UI language: each looked
+// up by t under its "pdf.*" key in the app's message catalog (see
+// internal/i18n), the month, weekday and ingredient lists split at commas,
+// and language as the language of country names. The desktop app and the
+// mobile reference data both build their labels here, so they print the
+// same words.
+func CatalogPageLabels(t func(key string) string, language string) PageLabels {
+	return PageLabels{
+		Months:       strings.Split(t("pdf.months"), ","),
+		Weekdays:     strings.Split(t("pdf.weekdays"), ","),
+		NewMoon:      t("pdf.moonNew"),
+		FullMoon:     t("pdf.moonFull"),
+		MapTitle:     t("pdf.mapTitle"),
+		MapVisited:   t("pdf.mapVisited"),
+		HabitsTitle:  t("pdf.habitsTitle"),
+		QuotesTitle:  t("pdf.quotesTitle"),
+		QuotesCredit: t("pdf.quotesCredit"),
+
+		RecipeIngredients: t("pdf.recipeIngredients"),
+		RecipeSteps:       t("pdf.recipeSteps"),
+		RecipeServes:      t("pdf.recipeServes"),
+		RecipeTime:        t("pdf.recipeTime"),
+		RecipeContinued:   t("pdf.recipeContinued"),
+		PlantLight:        t("pdf.plantLight"),
+		PlantWater:        t("pdf.plantWater"),
+		PlantSoil:         t("pdf.plantSoil"),
+		PlantNotes:        t("pdf.plantNotes"),
+		Conversions: ConversionLabels{
+			Title:       t("pdf.conversionsTitle"),
+			Volume:      t("pdf.conversionVolume"),
+			Weight:      t("pdf.conversionWeight"),
+			Oven:        t("pdf.conversionOven"),
+			CupsToGrams: t("pdf.conversionCupsToGrams"),
+			Cup:         t("pdf.conversionCup"),
+			Tbsp:        t("pdf.conversionTbsp"),
+			Tsp:         t("pdf.conversionTsp"),
+			GasMark:     t("pdf.conversionGasMark"),
+			FanOven:     t("pdf.conversionFanOven"),
+			Ingredients: strings.Split(t("pdf.conversionIngredients"), ","),
+		},
+		Snip:     t("pdf.snip"),
+		Trim:     t("pdf.trim"),
+		Language: language,
+	}
+}
+
 // labelOr is the label s trimmed, or def if that is empty.
 func labelOr(s, def string) string {
 	if s = strings.TrimSpace(s); s == "" {
