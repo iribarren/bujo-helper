@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,7 +11,7 @@ import (
 )
 
 // run writes the four PDFs, the TSVs with their headers and a line per
-// month, week start or element, and a README naming the commit.
+// month, week start, element, moon or day, and a README naming the commit.
 func TestRun(t *testing.T) {
 	dir := t.TempDir()
 	if err := run(dir, "abc1234"); err != nil {
@@ -67,8 +68,44 @@ func TestRun(t *testing.T) {
 		t.Errorf("tasks-a5-geometry.tsv has no line %q", want)
 	}
 
+	// Moon events: about 24.7 a year for 201 years, from the new moon before 1900, in order, the 2000-01-06
+	// new moon (k = 0) among them. The digits depend on the platform's floating point, so only their start is checked.
+	events := lines("moon-events.tsv")
+	if events[0] != "k\tevent\tjde\tunix" || !strings.HasPrefix(events[1], "-1237.0\tnew\t") {
+		t.Errorf("moon-events.tsv: header %q, first line %q", events[0], events[1])
+	}
+	if n := len(events) - 1; n < 4900 || n > 5050 {
+		t.Errorf("moon-events.tsv: %d events", n)
+	}
+	if !slices.ContainsFunc(events, func(line string) bool { return strings.HasPrefix(line, "0.0\tnew\t2451550.26") }) {
+		t.Errorf("moon-events.tsv has no new moon of k = 0 at JDE 2451550.26")
+	}
+	// Moon days: every day of 2024-2030 in each zone. The new moon of 9 February 2024 at 22:59 UTC is on the
+	// 9th in UTC and on the 10th in Auckland.
+	days := lines("moon-days.tsv")
+	if days[0] != "zone\tyear\tmonth\tday\tphase\tevent" || len(days) != 1+2*2557 {
+		t.Errorf("moon-days.tsv: header %q, %d lines", days[0], len(days))
+	}
+	eventOn := func(zone string, day int) string {
+		prefix := fmt.Sprintf("%s\t2024\t2\t%d\t", zone, day)
+		for _, line := range days {
+			if strings.HasPrefix(line, prefix) {
+				return line[strings.LastIndex(line, "\t")+1:]
+			}
+		}
+		return "missing"
+	}
+	if got := [4]string{eventOn("UTC", 9), eventOn("UTC", 10), eventOn("Pacific/Auckland", 9), eventOn("Pacific/Auckland", 10)}; got != [4]string{"new", "none", "none", "new"} {
+		t.Errorf("new moon of February 2024 on 9th and 10th in UTC and in Auckland: %v", got)
+	}
+
 	readme := strings.Join(lines("README.txt"), "\n")
 	if !strings.Contains(readme, "commit abc1234") || !strings.Contains(readme, "go run ./mobile/cmd/refdata -out DIR") {
 		t.Errorf("README.txt does not say how it was made:\n%s", readme)
+	}
+	for _, name := range []string{"moon-events.tsv", "moon-days.tsv"} {
+		if !strings.Contains(readme, name) {
+			t.Errorf("README.txt does not describe %s", name)
+		}
 	}
 }
